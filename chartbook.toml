@@ -43,6 +43,30 @@ providers = ["WRDS / LSEG Datastream"]
 path = "_output/part4/table5_statistics.csv"
 docs_path = "docs_src/site/part4_methodology.md"
 
+[dataframes.table2_pooled_regressions]
+name = "Table 2 pooled regression statistics"
+description = "Coefficients, month-clustered t statistics, LSDV R2 and sample counts for Equation (5) and the Panel C decompositions."
+sources = ["WRDS Datastream tr_ds_fut; Kayla's panel, return and signal functions"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/regressions/table2_statistics.csv"
+docs_path = "docs_src/site/regressions_methodology.md"
+
+[dataframes.table9_factor_returns]
+name = "Monthly commodity factor returns"
+description = "Basis-momentum, basis, momentum and average commodity factors (High4-minus-Low4 and spreading legs)."
+sources = ["WRDS Datastream tr_ds_fut; Doris's High4/Low4 portfolio rules"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/regressions/factors_monthly.csv"
+docs_path = "docs_src/site/regressions_methodology.md"
+
+[dataframes.table9_spanning_statistics]
+name = "Table 9 spanning regressions"
+description = "Annualized alphas, Newey-West(1) t statistics and betas of the basis-momentum factors on two benchmark models."
+sources = ["WRDS Datastream tr_ds_fut; factors in factors_monthly.csv"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/regressions/table9_spanning_statistics.csv"
+docs_path = "docs_src/site/regressions_methodology.md"
+
 
 [charts]
 

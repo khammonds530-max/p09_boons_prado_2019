@@ -30,6 +30,28 @@ can include `reports/part4_section.tex` after building the outputs.
 Local test and fresh-clone evidence is recorded in
 [Part 4 verification](docs_src/site/part4_verification.md).
 
+## Manan: Tables 2 and 9
+
+This adds the pooled predictive regressions (course Table 2 = JF Table II) and the
+basis-momentum factor spanning tests (course Table 9 = 2017 manuscript Table 9 = JF
+Table III Panel B). It reuses Doris's cached WRDS pull, Kayla's panel/return/signal
+functions unchanged, and Doris's High4/Low4 portfolio rules. From the repository root:
+
+```bash
+doit regressions
+python -m pytest -q src/test_table2_table9.py
+```
+
+Results are written to `_output/regressions/`: `table2`, `table2_panel_c`, `table9` and
+`table9_panel_a` (as CSV, report-ready LaTeX and HTML), plus `results.md`, `paper_comparison.csv` and
+`cross_checks.csv`. On 1986-01 to 2014-02 holding months, the basis-momentum coefficients
+and spanning alphas are close to the paper's post-1986 estimates. Differences are reported,
+not tuned away. See [Tables 2 and 9 methods](docs_src/site/regressions_methodology.md).
+
+The report section is [reports/table2_table9_section.tex](reports/table2_table9_section.tex).
+Add it to the main report with `\input{table2_table9_section.tex}` (needs `booktabs`);
+all of its numbers are generated macros, so rerunning `doit regressions` updates the text.
+
 ## Quick Start
 
 The quickest way to run code in this repo is to use the following steps.
