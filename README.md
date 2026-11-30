@@ -52,6 +52,43 @@ The report section is [reports/table2_table9_section.tex](reports/table2_table9_
 Add it to the main report with `\input{table2_table9_section.tex}` (needs `booktabs`);
 all of its numbers are generated macros, so rerunning `doit regressions` updates the text.
 
+**Setup.** `doit regressions` depends on `part4_pull`, so a first run needs the same WRDS
+`.pgpass` as Part 4; later runs reuse the local cache. Run `doit` inside the project
+environment: the task calls `python`, and a different interpreter on your `PATH` will fail.
+
+**Headline results** (post-1986, the paper's comparable column):
+
+| | Paper | Ours |
+|---|---|---|
+| λ_BM nearby, model (7) | 8.22 (t 4.09) | 8.45 (t 4.17) |
+| λ_BM spreading, model (7) | 2.75 (t 5.10) | 2.87 (t 5.50) |
+| BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi | 14.10 / 12.46 | 14.24 / 12.50 |
+
+Basis-momentum predicts nearby and spreading returns, momentum is subsumed, and neither
+benchmark model spans the basis-momentum factors, as in the paper.
+
+**Known differences** (details in the methodology page):
+
+- *Sample and universe match the paper's post-1986 column:* holding months 1986-01 to
+  2014-02 and the paper's 21 "small sample" commodities. Comparisons with the paper's
+  1960–2014 numbers show lower t statistics and factor means because the sample is shorter.
+- *Basis coefficient:* 12.53 (t 2.81) vs 3.64 (t 0.96) in model (7). It has the same sign
+  and is about 1.5 standard errors apart. It is not explained by coverage, contract
+  liquidity, outliers, seasonality, subperiods or any single commodity; the most likely cause
+  is CRB vs Datastream curve prices.
+- *Panel C (spreading):* the paper reports it for 1960–2014 only. WRDS Datastream starts
+  around 1977, so there is no like-for-like target.
+- *R²:* we report unadjusted R². The paper's values match our adjusted R² (0.16 vs 0.16
+  nearby, 0.06 vs 0.05 spreading).
+- *Coverage:* gasoline ends in 2006-10 (the paper splices in RBOB) and copper starts in 1988-07,
+  the earliest available on WRDS.
+
+**Open upstream items (Kayla's code, unchanged here):** the panel filters energy contracts
+on contract month rather than expiry, and `calculate_basis_momentum` can bridge a one-month
+gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`). Testing
+both fixes moved λ_BM nearby to 8.86 and the basis coefficient to 12.69, leaving the
+conclusions unchanged.
+
 ## Quick Start
 
 The quickest way to run code in this repo is to use the following steps.
