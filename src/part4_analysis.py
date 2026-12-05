@@ -40,18 +40,24 @@ def maturity_signals(returns):
 def decomposition(raw, panel, returns):
     """Trace the previously held first contract to the current roll-date price.
 
-    Kayla's panel is post-roll (>t+2). The OLD contract is last month's selected
-    first contract, not today's post-roll second contract. Verify that it expires
-    in t+2, then price old/new on the exact common formation date. No roll = 0;
+    Kayla's panel is post-roll (delivery and expiry both after t+2). The OLD
+    contract is last month's selected first contract, not today's post-roll
+    second contract. Verify that it left the panel because its delivery or
+    expiry month is t+2 (energy contracts expire the month before delivery),
+    then price old/new on the exact common formation date. No roll = 0;
     unobservable previous holdings or unmatched prices = missing, never zero.
     """
     panel = panel.copy()
     panel["month"] = pd.PeriodIndex(panel.month, freq="M")
     first = panel.loc[panel.nearby_rank.eq(1)].sort_values("month").copy()
-    previous = first[["month", "futcode", "contract_month"]].copy()
+    previous = first[["month", "futcode", "contract_month", "lasttrddate"]].copy()
     previous["month"] += 1
     previous = previous.rename(
-        columns={"futcode": "old_futcode", "contract_month": "old_contract_month"}
+        columns={
+            "futcode": "old_futcode",
+            "contract_month": "old_contract_month",
+            "lasttrddate": "old_lasttrddate",
+        }
     )
     first = first.merge(previous, on="month", how="left", validate="one_to_one")
     raw = raw.copy()
@@ -66,7 +72,10 @@ def decomposition(raw, panel, returns):
     )
     known = first.old_futcode.notna()
     first["is_roll"] = known & first.futcode.ne(first.old_futcode)
-    expected = first.old_contract_month.eq(first.month + 2)
+    old_expiry_month = pd.to_datetime(first.old_lasttrddate).dt.to_period("M")
+    expected = first.old_contract_month.eq(first.month + 2) | old_expiry_month.eq(
+        first.month + 2
+    )
     first["roll_status"] = np.select(
         [
             ~known,

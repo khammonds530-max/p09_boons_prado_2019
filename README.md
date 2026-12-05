@@ -78,7 +78,7 @@ nearby futures portfolios over jointly available observations.
 ## Doris: Part 4 — Tables 4 and 5
 
 This branch adds the maturity tests (supplied IA.XI) and spot/roll decomposition
-(supplied IA.XV), based on Kayla's unchanged WRDS panel/return functions.
+(supplied IA.XV), based on Kayla's shared WRDS panel/return functions.
 Install `requirements.txt`, set up WRDS access as above, then run from the
 repository root:
 
@@ -105,7 +105,7 @@ Local test and fresh-clone evidence is recorded in
 This adds the pooled predictive regressions (course Table 2 = JF Table II) and the
 basis-momentum factor spanning tests (course Table 9 = 2017 manuscript Table 9 = JF
 Table III Panel B). It reuses the shared Datastream futures data, Kayla's panel/return/signal
-functions unchanged, and Doris's High4/Low4 portfolio rules. From the repository root:
+functions, and Doris's High4/Low4 portfolio rules. From the repository root:
 
 ```bash
 doit regressions
@@ -130,9 +130,9 @@ environment: the task calls `python`, and a different interpreter on your `PATH`
 
 | | Paper | Ours |
 |---|---|---|
-| λ_BM nearby, model (7) | 8.22 (t 4.09) | 8.38 (t 4.11) |
-| λ_BM spreading, model (7) | 2.75 (t 5.10) | 2.79 (t 5.30) |
-| BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi | 14.10 / 12.46 | 14.33 / 12.35 |
+| λ_BM nearby, model (7) | 8.22 (t 4.09) | 8.50 (t 4.06) |
+| λ_BM spreading, model (7) | 2.75 (t 5.10) | 3.00 (t 5.38) |
+| BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi | 14.10 / 12.46 | 14.84 / 13.93 |
 
 Basis-momentum predicts nearby and spreading returns, momentum is subsumed, and neither
 benchmark model spans the basis-momentum factors, as in the paper.
@@ -142,18 +142,22 @@ benchmark model spans the basis-momentum factors, as in the paper.
 - *Sample and universe match the paper's post-1986 column:* holding months 1986-01 to
   2014-02 and the paper's 21 "small sample" commodities. Comparisons with the paper's
   1960–2014 numbers show lower t statistics and factor means because the sample is shorter.
-- *Basis coefficient:* 12.52 (t 2.85) vs 3.64 (t 0.96) in model (7). It has the same sign
+- *Basis coefficient:* 12.31 (t 2.78) vs 3.64 (t 0.96) in model (7). It has the same sign
   and is about 1.5 standard errors apart. A likely cause, not tested here, is CRB vs
   Datastream curve prices.
 - *Panel C (spreading):* the paper reports it for 1960–2014 only. WRDS Datastream starts
   around 1977, so there is no like-for-like target.
-- *R²:* we report unadjusted R². The paper's values match our adjusted R² (0.17 vs 0.16
-  nearby, 0.06 vs 0.05 spreading).
+- *R²:* we report unadjusted R². The paper's values match our adjusted R² (0.17 vs 0.17
+  nearby, 0.06 vs 0.06 spreading).
 - *Coverage:* gasoline is spliced from HU to RBOB from the January 2007 contract, as the paper
   splices HU/RB; copper starts in 1988-07, the earliest available on WRDS.
 
-**Open upstream items (Kayla's code, unchanged here):** the panel filters energy contracts
-on contract month rather than expiry, and `calculate_basis_momentum` can bridge a one-month
+**Roll rule:** a contract enters the panel only if both its delivery month and its last
+trading day are after month t+2, as in the paper (Section 2.1). Crude oil, heating oil and
+gasoline expire the month before delivery, so filtering on delivery month alone held them one
+contract too close to expiry; the old rule is kept as a robustness note in the methodology page.
+
+**Open upstream item (Kayla's code, unchanged here):** `calculate_basis_momentum` can bridge a one-month
 gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
 
 ## Quick Start

@@ -23,8 +23,15 @@ def build_futures_panel(df: pd.DataFrame) -> pd.DataFrame:
         errors="coerce"
     ).dt.to_period("M")
 
-    # Exclude contracts expiring in t, t+1, or t+2
-    df = df[df["contract_month"] > df["month"] + 2].copy()
+    # Boons and Prado (Section 2.1) roll out of a contract that expires in
+    # month t+2, so a contract must expire after t+2. Energy contracts expire
+    # in the month before delivery, so the delivery month alone is not enough.
+    # The delivery month is checked too, because Datastream gives a few
+    # contracts a last trading day after delivery (Gold Dec-2008).
+    expiry_month = df["lasttrddate"].dt.to_period("M")
+    df = df[
+        (expiry_month > df["month"] + 2) & (df["contract_month"] > df["month"] + 2)
+    ].copy()
 
     # Ensure contracts have not stopped trading
     df = df[df["lasttrddate"] >= df["date_"]].copy()

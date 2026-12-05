@@ -1,8 +1,8 @@
 """Build the commodity-month characteristic panel used by Tables 2 and 9.
 
-Everything upstream is Kayla's code, unchanged:
+Everything upstream is Kayla's code:
 
-* ``build_futures_panel``      -> month-end four-nearby panel (t+2 roll rule)
+* ``build_futures_panel``      -> month-end four-nearby panel (delivery and expiry after t+2)
 * ``build_monthly_returns``    -> same-contract returns, labelled by formation month
 * ``calculate_basis``          -> B_t = F2/F1 - 1
 * ``calculate_momentum``       -> M_t, 12 realized first-nearby returns
