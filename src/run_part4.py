@@ -49,6 +49,7 @@ def save_parquet(frame, path):
     for name in frame:
         if isinstance(frame[name].dtype, pd.PeriodDtype):
             frame[name] = frame[name].astype(str)
+    path.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(path, index=False)
 
 
