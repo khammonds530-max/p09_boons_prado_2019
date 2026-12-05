@@ -1,4 +1,7 @@
-# Extension: a basis-momentum monitor with trading costs and robustness
+# BM Monitor: the extension
+
+BM Monitor is a basis-momentum monitor with trading costs, robustness checks and
+two case studies, built on the exact Table 1 sorts.
 
 The paper shows that basis-momentum sorts earned large **gross** returns through
 February 2014. A commodity investor who wants to use the signal today needs
@@ -20,6 +23,7 @@ replication. Results are in `_output/extension/` and in three dashboard tabs
 
 ```bash
 doit extension                     # or plain `doit`, which builds everything
+python src/refresh_monitor.py      # move END_DATE to the newest WRDS month and rebuild
 python -m pytest -q src/test_extension.py
 streamlit run dashboard/app.py
 ```
@@ -41,9 +45,13 @@ no number on this page is typed by hand.
   least 90% of its months; gaps are never bridged.
 
 **Refreshing.** `END_DATE` is a committed constant in `src/settings.py`, as the
-course requires. To update the monitor, set it to the latest complete month and
-run `doit`: the pull downloads the new window, and every downstream task,
-including the monitor, reruns because its inputs changed.
+course requires. `python src/refresh_monitor.py` queries WRDS for each
+commodity's latest settlement, takes the newest month that is complete for
+every commodity (the data must reach the month's last business day), rewrites
+the `END_DATE` line, and runs `doit`. Every task depends on `settings.py`, so the
+pull downloads the new window and all outputs, including the monitor, are
+rebuilt. The script changes nothing if there is no new complete month; `--check`
+only reports and `--month YYYY-MM` skips WRDS. Commit the one-line change.
 
 ## 2. Trading costs
 
@@ -88,6 +96,20 @@ differ across commodities, so this ranks markets only roughly.
 The Robustness tab reruns the sorts live for any set of excluded commodities and
 any window of formation months. A window never uses signals from outside it.
 
+## 4. Case studies
+
+- **The worst drawdown** (`case_study_drawdown.csv`, `case_study_contributions.csv`,
+  `case_study_drawdown.png`): the deepest fall of nearby High4−Low4 wealth since
+  the paper's sample, with its peak, trough, recovery and duration, and each
+  commodity's summed contribution while held (+1/4 of its return in High4,
+  −1/4 in Low4). Contributions are summed, not compounded, so the two legs add
+  up to the summed long-short return over the episode.
+- **The spreading premium after costs**: the paper-sample spreading return at
+  0, 5 and 10 bps per unit traded and its break-even, against the nearby
+  strategy (from `costs_net_returns.csv`).
+
+The findings are stated in the generated `results.md`.
+
 ## Tests (`src/test_extension.py`)
 
 - Turnover: a replaced commodity and a rolled contract each trade the expected
@@ -98,6 +120,11 @@ any window of formation months. A window never uses signals from outside it.
   Table 1 exactly; a window uses no signals from outside it.
 - Current positions come from the latest formation month only.
 - Rolling statistics need 90% of their window.
+- The drawdown's peak, trough and recovery on a hand-built series, and episode
+  contributions that add up to the long-short return.
+- The refresh's month rule (the last business day must be covered; the common
+  month is the minimum across commodities), that it rewrites only the
+  `END_DATE` line, and that `--check` changes nothing.
 - Validation on the real outputs (skipped without data): the monitor series
   equals Table 1's High4−Low4 to 1e-12, the robustness baseline equals Table 1's
   statistics, and turnover stays within its mechanical bounds.

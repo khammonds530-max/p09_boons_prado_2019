@@ -493,6 +493,7 @@ EXT_FILES = [
     "monitor_current_positions", "monitor_tracking", "monitor_rolling",
     "monitor_long_short", "costs_turnover", "costs_net_returns",
     "robustness_exclusions", "robustness_liquidity",
+    "case_study_drawdown", "case_study_contributions",
 ]
 
 
@@ -521,6 +522,7 @@ def event_lines(fig):
 
 
 def to_dates(months):
+    """Month-end timestamps for YYYY-MM month labels."""
     return pd.PeriodIndex(months, freq="M").to_timestamp(how="end")
 
 
@@ -534,7 +536,7 @@ missing_extension = (
 )
 
 with tab5:
-    st.subheader("Basis-Momentum Monitor")
+    st.subheader("BM Monitor")
     if extension is None:
         st.warning(missing_extension)
     else:
@@ -544,8 +546,8 @@ with tab5:
         held = bm_positions.holding_month.iloc[0]
         st.markdown(
             f"Signals formed at the end of **{formed}**; positions are held during "
-            f"**{held}**. To refresh, set `END_DATE` in `src/settings.py` to the latest "
-            "complete month and run `doit`."
+            f"**{held}**. To refresh with the newest data on WRDS, run "
+            "`python src/refresh_monitor.py`."
         )
         c1, c2 = st.columns(2)
         for column, side, label in [(c1, "High4", "Long (High4)"), (c2, "Low4", "Short (Low4)")]:
@@ -592,6 +594,32 @@ with tab5:
         fig.update_layout(title=f"Rolling {ext.ROLLING_MONTHS}-month t statistic (line at 1.96)",
                           hovermode="x unified", yaxis_title="t statistic")
         st.plotly_chart(fig, width="stretch")
+
+        episode = extension["case_study_drawdown"].iloc[0]
+        with st.expander(
+            f"Case study: the {episode.peak[:4]}–{episode.trough[:4]} drawdown "
+            f"({100 * episode.depth:.0f}%)"
+        ):
+            recovered = (f"It regained its peak in {episode.recovery}."
+                         if isinstance(episode.recovery, str) else "It has not regained its peak.")
+            st.markdown(
+                f"Nearby BM High4–Low4 peaked in **{episode.peak}** and fell "
+                f"**{-100 * episode.depth:.0f}%** to **{episode.trough}**. {recovered} "
+                "Each bar is a commodity's summed contribution while it was held."
+            )
+            contrib = extension["case_study_contributions"]
+            contrib = contrib[contrib.contribution.abs() > 1e-9].copy()
+            contrib["leg"] = contrib.portfolio.map({"High4": "Held long", "Low4": "Held short"})
+            contrib["pp"] = 100 * contrib.contribution
+            contrib["name"] = contrib.commodity + " (" + contrib.leg.str.lower() + ")"
+            fig = px.bar(
+                contrib.sort_values("pp"), x="pp", y="name", color="leg", orientation="h",
+                color_discrete_map={"Held long": EXT_COLORS["nearby"],
+                                    "Held short": EXT_COLORS["spreading"]},
+                labels={"pp": "Contribution (percentage points)", "name": ""},
+                hover_data=["months_held"],
+            )
+            st.plotly_chart(fig, width="stretch")
 
 with tab6:
     st.subheader("Can You Trade It? Returns After Costs")

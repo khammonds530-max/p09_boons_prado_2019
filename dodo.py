@@ -238,14 +238,15 @@ def task_part4():
 
 
 def task_extension():
-    """Build the extension: basis-momentum monitor, trading costs and robustness."""
+    """Build BM Monitor (the extension): monitor, trading costs, robustness, case studies."""
     from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
 
     names = [
         "monitor_current_positions.csv", "monitor_tracking.csv", "monitor_rolling.csv",
         "monitor_long_short.csv", "monitor_cumulative.png", "costs_turnover.csv",
         "costs_net_returns.csv", "costs_net_returns.png", "robustness_exclusions.csv",
-        "robustness_liquidity.csv", "robustness_exclusions.png", "results.md",
+        "robustness_liquidity.csv", "robustness_exclusions.png", "case_study_drawdown.csv",
+        "case_study_contributions.csv", "case_study_drawdown.png", "results.md",
     ]
     return {
         "actions": ["python ./src/run_extension.py"],

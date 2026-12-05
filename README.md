@@ -160,51 +160,90 @@ contract too close to expiry; the old rule is kept as a robustness note in the m
 **Open upstream item (Kayla's code, unchanged here):** `calculate_basis_momentum` can bridge a one-month
 gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
 
-## Extension
+## Extension: BM Monitor
 
-> **Draft for the team.** The rubric grades the extension against this section and
-> the scope agreed at the consultation. Check this wording against that agreement
-> before submission.
-
-**What the paper claims.** Basis-momentum sorts earn large returns in commodity
-futures, beyond basis and momentum, in 1960–2014.
-
-**What it does not do.** It reports gross returns only, stops in 2014, and does not
-show whether the result depends on particular commodities. An investor cannot tell
-from the paper whether the signal still works, survives trading costs, or rests on
-a few thin markets.
-
-**What we built.** A basis-momentum monitor on top of the replication, using the
-exact Table 1 sorts:
-
-1. **Monitor:** this month's High4/Low4 positions, and performance in the paper
-   sample, since the paper's sample, since publication and over the last 36 and
-   12 months, with 60-month rolling significance.
-2. **Trading costs:** turnover measured on contracts, so rolls count as trades;
-   returns net of costs from 0 to 50 bps per unit traded; the break-even cost.
-3. **Robustness:** the sorts rerun without each commodity, each sector, or the five
-   thinnest markets, plus a dashboard tab that reruns them live for any exclusion
-   and window.
-
-**Who would use it.** A commodity portfolio manager or researcher deciding whether
-to trade or build on basis-momentum: what to hold now, whether it still pays after
-costs, and whether it depends on any one market.
-
-**How we know it worked.** `src/test_extension.py` checks turnover, roll counting,
-net returns and exclusions on hand-built inputs, and checks on the real data that
-the monitor equals Table 1's High4−Low4 exactly.
-
-**Run it:**
+**BM Monitor** turns the replication into a tool a commodity investor can use
+every month. It answers the three questions the paper leaves open: *what does
+basis-momentum hold now and is it still working, can you actually earn it after
+trading costs, and does it depend on a few markets?*
 
 ```bash
-doit extension                     # included in plain `doit`
-python -m pytest -q src/test_extension.py
-streamlit run dashboard/app.py     # Monitor, Trading Costs and Robustness tabs
+doit                                 # builds the replication and BM Monitor
+python src/refresh_monitor.py        # one command: newest WRDS month, rebuild
+streamlit run dashboard/app.py       # BM Monitor, Trading Costs and Robustness tabs
 ```
 
-Outputs are in `_output/extension/`. The current findings are written to
-`_output/extension/results.md` by the code. Method, limitations and tests:
-[extension methods](docs_src/site/extension_methodology.md).
+### Why it is needed
+
+| | |
+|---|---|
+| **What the paper claims** | Sorting commodities on basis-momentum earns large returns, beyond basis and momentum (1960–2014). |
+| **What it does not do** | It reports **gross** returns only, stops in 2014, and never shows whether the result rests on particular commodities. Its strategy rolls futures contracts every few months, but the cost of rolling never enters. |
+| **What we built** | A monitor on top of the exact Table 1 sorts: current positions and out-of-sample tracking, returns after trading costs with rolls counted as trades, robustness to dropping markets, and two case studies. |
+| **Who would use it** | A commodity portfolio manager or researcher deciding whether to trade or build on basis-momentum: what to hold this month, whether it still pays after costs, and how fragile it is. |
+| **How we know it worked** | 20 tests (`src/test_extension.py`), run in CI: turnover and roll counting, net returns, exclusions, the drawdown and refresh logic on hand-built inputs, and checks on the real data that BM Monitor's returns equal Table 1's High4−Low4 exactly. |
+
+### What it adds
+
+| Question | Output (`_output/extension/`) | Dashboard |
+|---|---|---|
+| What does the signal hold now? | `monitor_current_positions.csv` | BM Monitor |
+| Is it still working? | `monitor_tracking.csv`: paper sample, since 2014, since publication (2019), last 36 and 12 months; `monitor_cumulative.png` with a 60-month rolling t statistic | BM Monitor |
+| Can you trade it? | `costs_net_returns.csv` / `.png`: turnover on contracts (a roll is a trade), net returns for 0–50 bps per unit traded, break-even cost | Trading Costs (cost slider) |
+| Is it fragile? | `robustness_exclusions.csv` / `.png`: without each commodity, each sector, or the five thinnest markets | Robustness (live: drop any commodities, pick any window) |
+| When did it fail, and why? | `case_study_drawdown.csv`, `case_study_contributions.csv`, `case_study_drawdown.png` | BM Monitor (case study) |
+
+### What we found
+
+Exact, current values are written by the code to `_output/extension/results.md`;
+the statements below are rounded so they stay true as the data are refreshed.
+
+- **It is robust across markets.** Dropping any single commodity or sector leaves
+  the paper-sample nearby return well above 13% a year with t statistics above 3.5.
+- **It is weaker since publication.** Since 2019 the nearby High4−Low4 return is
+  still positive but no longer statistically significant.
+- **Rolls dominate trading.** About 70% of the strategy's turnover comes from rolling
+  contracts, not from changes in what it holds.
+
+**Case study 1: the spreading premium mostly disappears after costs.** The paper's
+spreading strategy earns about 5% a year gross in our 1986–2014 sample, but it
+trades two contracts per commodity, so its break-even cost is **under 10 bps** per
+unit traded; at 10 bps it loses money. The nearby strategy survives costs much
+better (break-even around 45–55 bps). An investor should treat the spreading
+premium as a measure of the term structure, not a tradable return.
+
+**Case study 2: the worst drawdown.** Nearby basis-momentum lost **about two-thirds**
+of its value from mid-2016 to the 2020–21 trough, its worst fall since 1986, and
+did not regain its peak until 2025. The short leg did most of the damage, and the
+largest single loss was being **short lumber** during the 2020 lumber boom: the
+signal kept lumber in its short portfolio while the price surged, and most of that
+loss came between July and November 2020. The monitor shows
+the rolling t statistic falling below zero in this period, which is the warning a
+user of the signal would have seen.
+
+### Refreshing
+
+`END_DATE` is a committed constant in `src/settings.py`, as the course requires.
+`python src/refresh_monitor.py` asks WRDS for each commodity's latest settlement,
+moves `END_DATE` to the newest month complete for **all** commodities, runs `doit`,
+and prints the new findings; commit the one-line change it makes. It changes
+nothing if WRDS has no new complete month. `--check` only reports, and `--month
+YYYY-MM` sets the month by hand. The current WRDS snapshot ends in early April 2026
+for the CME contracts, so the latest complete month is March 2026; Databento (CME,
+from June 2010) is the route to fresher data.
+
+### Limitations
+
+Turnover ignores weight drift within the month and charges each leg of a spreading
+position separately (exchange calendar-spread orders are usually cheaper, so the
+spreading break-even is conservative). There is no market-impact model. Liquidity
+is ranked by total open interest in contracts, which differ in size across
+commodities. Sector membership follows the paper's sector names, with cotton and
+lumber assigned to industrial materials by us.
+
+Method, outputs and tests: [BM Monitor methods](docs_src/site/extension_methodology.md).
+Code: `src/extension_analysis.py` (analysis), `src/run_extension.py` (outputs),
+`src/refresh_monitor.py` (refresh), `dashboard/app.py` (tabs).
 
 ## Quick Start
 

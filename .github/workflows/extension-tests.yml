@@ -1,4 +1,4 @@
-name: Extension tests
+name: BM Monitor (extension) tests
 on: [push, pull_request]
 jobs:
   test:

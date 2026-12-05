@@ -165,6 +165,61 @@ def test_every_commodity_belongs_to_exactly_one_sector():
     assert sorted(members) == sorted(universe.commodity)
 
 
+def test_drawdown_finds_peak_trough_and_recovery():
+    months = pd.period_range("2020-01", periods=6, freq="M").astype(str)
+    series = pd.Series([0.10, -0.50, 0.20, 0.50, 0.30, 0.00], index=months)
+    episode = ext.drawdown_episode(series)
+    assert (episode["peak"], episode["trough"]) == ("2020-01", "2020-02")
+    assert episode["depth"] == pytest.approx(-0.50)
+    # Wealth: 1.10, 0.55, 0.66, 0.99, 1.287 -> first back above 1.10 in May.
+    assert episode["recovery"] == "2020-05"
+    assert episode["months_down"] == 1
+    assert episode["months_to_recover"] == 3
+
+
+def test_contributions_add_up_to_the_long_short_return():
+    combined = synthetic_combined()
+    monthly, held = ext.portfolios(combined)
+    ls = ext.long_short(monthly).nearby
+    table = ext.episode_contributions(combined, held, "2020-01", "2020-05")
+    assert table.contribution.sum() == pytest.approx(ls.loc["2020-02":"2020-05"].sum())
+    assert set(table.portfolio) == {"High4", "Low4"}
+
+
+def test_refresh_month_rule():
+    from refresh_monitor import common_complete_month, complete_month
+
+    assert complete_month("2026-04-03") == pd.Period("2026-03")  # April incomplete
+    assert complete_month("2026-03-31") == pd.Period("2026-03")
+    assert complete_month("2026-03-30") == pd.Period("2026-02")  # misses the last business day
+    assert complete_month("2026-05-29") == pd.Period("2026-05")  # Friday before a weekend
+    assert common_complete_month({"CME": "2026-04-03", "ICE": "2026-11-30"}) == pd.Period("2026-03")
+
+
+def test_refresh_rewrites_only_the_end_date_line():
+    from refresh_monitor import SETTINGS_FILE, current_end_month, with_end_month
+
+    text = SETTINGS_FILE.read_text()
+    updated = with_end_month(text, "2026-06")
+    assert current_end_month(updated) == pd.Period("2026-06")
+    assert 'END_DATE = datetime.strptime("2026-06-30", "%Y-%m-%d")' in updated
+    changed = [a for a, b in zip(text.splitlines(), updated.splitlines()) if a != b]
+    assert len(changed) == 1 and changed[0].startswith("END_DATE")
+    with pytest.raises(ValueError):
+        current_end_month("no dates here")
+
+
+def test_refresh_check_changes_nothing(tmp_path, monkeypatch):
+    import refresh_monitor
+
+    copy = tmp_path / "settings.py"
+    copy.write_text(refresh_monitor.SETTINGS_FILE.read_text())
+    monkeypatch.setattr(refresh_monitor, "SETTINGS_FILE", copy)
+    before = copy.read_text()
+    assert refresh_monitor.main(["--check", "--month", "2030-01"]) == 0
+    assert copy.read_text() == before
+
+
 # ---------------------------------------------------------------------------
 # Validation against the replicated Table 1 (needs `doit part2 extension`)
 # ---------------------------------------------------------------------------

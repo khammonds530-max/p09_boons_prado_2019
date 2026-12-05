@@ -159,6 +159,57 @@ def cumulative_log_return(series):
     return np.log1p(series).fillna(0).cumsum().where(series.notna())
 
 
+def drawdown_episode(series, after=None):
+    """Worst peak-to-trough fall of a monthly return series.
+
+    Wealth compounds the monthly returns (missing months add nothing). If
+    ``after`` is given, the trough must fall on or after that holding month.
+    Returns peak, trough and recovery months (recovery is None if wealth has
+    not regained its peak), the depth as a fraction, and durations in months.
+    """
+    wealth = np.log1p(series.fillna(0)).cumsum()
+    drawdown = wealth - wealth.cummax()
+    candidates = drawdown if after is None else drawdown[drawdown.index >= after]
+    trough = candidates.idxmin()
+    peak = wealth[:trough].idxmax()
+    later = wealth[(wealth.index > trough) & (wealth >= wealth[peak])]
+    recovery = later.index.min() if len(later) else None
+    peak_m, trough_m = pd.Period(peak, freq="M"), pd.Period(trough, freq="M")
+    return {
+        "peak": peak,
+        "trough": trough,
+        "recovery": recovery,
+        "depth": float(np.expm1(candidates.min())),
+        "months_down": (trough_m - peak_m).n,
+        "months_to_recover": (pd.Period(recovery, freq="M") - trough_m).n if recovery else None,
+    }
+
+
+def episode_contributions(combined, memberships, start, end, signal="bm12", metric="nearby"):
+    """Each commodity's contribution to High4-Low4 over holding months (start, end].
+
+    A commodity held in High4 adds +1/n of its return each month and one held
+    in Low4 adds -1/n. Contributions are summed over the months, so the legs
+    add up to the summed (not compounded) long-short return.
+    """
+    held = memberships.loc[
+        memberships.signal.eq(signal) & memberships.portfolio.isin(list(LEGS))
+    ].copy()
+    held["holding_month"] = (pd.PeriodIndex(held.month, freq="M") + 1).astype(str)
+    held = held.loc[(held.holding_month > start) & (held.holding_month <= end)]
+    outcomes = combined[["commodity", "month", metric]].assign(month=combined.month.astype(str))
+    held = held.merge(outcomes, on=["commodity", "month"], how="left", validate="many_to_one")
+    size = held.groupby(["month", "portfolio"]).commodity.transform("size")
+    held["contribution"] = held.portfolio.map(LEGS) / size * held[metric]
+    table = (
+        held.groupby(["portfolio", "commodity"])
+        .agg(months_held=("contribution", "size"), contribution=("contribution", "sum"))
+        .reset_index()
+        .sort_values("contribution")
+    )
+    return table.reset_index(drop=True)
+
+
 # ---------------------------------------------------------------------------
 # Trading costs
 # ---------------------------------------------------------------------------

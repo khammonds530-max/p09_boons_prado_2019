@@ -171,7 +171,9 @@ PAPER_END_DATE = datetime.strptime("2014-02-28", "%Y-%m-%d")
 ## END_DATE is the data cutoff of this edition, used by the update. It is the
 ## last month-end with prices for all 21 commodities on WRDS Datastream: the
 ## CME Group contracts (grains, meats, energy, metals) end on 2026-04-03 in the
-## current WRDS vintage, while the ICE softs run later.
+## current WRDS vintage, while the ICE softs run later. `python
+## src/refresh_monitor.py` moves it to the newest month that WRDS covers for
+## every commodity; commit the change.
 END_DATE = datetime.strptime("2026-03-31", "%Y-%m-%d")
 
 
