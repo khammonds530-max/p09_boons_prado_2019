@@ -8,8 +8,9 @@ Everything upstream is Kayla's code, unchanged:
 * ``calculate_momentum``       -> M_t, 12 realized first-nearby returns
 * ``calculate_basis_momentum`` -> BM_t = prod(1+R1) - prod(1+R2)
 
-Raw inputs are Doris's cached WRDS pull (Kayla's query and filters, one row per
-contract-month), so no data is downloaded twice. This module only adds what
+Inputs are the clean Datastream contract-month files written by
+``clean_datastream_futures.py`` (one per commodity, spliced across series), so
+no data is downloaded twice. This module only adds what
 the paper's Table 2 needs on top of Kayla's signals:
 
 * second-nearby momentum, M^T2_t = M_t - BM_t (exact, since both use the same
@@ -21,41 +22,35 @@ the paper's Table 2 needs on top of Kayla's signals:
 Rows are labelled by formation month t; ``holding_month`` = t + 1.
 """
 
-import numpy as np
 import pandas as pd
 
-from build_futures_panel import build_futures_panel
-from build_futures_returns import build_monthly_returns
+from build_futures_dataset import panel_and_returns
 from build_futures_signals import (
     calculate_basis,
     calculate_basis_momentum,
     calculate_momentum,
 )
-from regression_config import DATA_DIR, RAW_CACHE_DIR, UNIVERSE_FILE
+from datastream_config import clean_path
+from regression_config import CLEAN_DIR, DATA_DIR, UNIVERSE_FILE
 
 
 def kayla_returns_for_commodity(raw, commodity, ticker):
-    """Run Kayla's panel and return builders for one commodity's raw records."""
-    panel = build_futures_panel(raw)
-    panel["commodity"], panel["ticker"] = commodity, ticker
-    returns = build_monthly_returns(raw, panel)
-    # Same guard as Part 4: nonpositive prices cannot define a simple return.
-    bad = returns.settlement.le(0) | returns.next_settlement.le(0)
-    returns.loc[bad, "monthly_return"] = np.nan
+    """Kayla's returns for one commodity, built as in ``build_futures_dataset``."""
+    _, returns = panel_and_returns(raw, commodity, ticker)
     return returns[
         ["commodity", "ticker", "month", "nearby_rank", "futcode", "settlement",
          "monthly_return"]
     ]
 
 
-def load_kayla_returns(universe_file=UNIVERSE_FILE, raw_dir=RAW_CACHE_DIR / "raw"):
+def load_kayla_returns(universe_file=UNIVERSE_FILE, clean_dir=CLEAN_DIR):
     """Concatenate Kayla's returns frame across the committed 21-commodity universe."""
     frames = []
     for row in pd.read_csv(universe_file).itertuples(index=False):
-        path = raw_dir / f"{row.ticker}_futures.parquet"
+        path = clean_path(row.ticker, clean_dir)
         if not path.exists():
             raise FileNotFoundError(
-                f"Missing {path}. Run `doit part4_pull` (WRDS credentials required)."
+                f"Missing {path}. Run `doit futures_clean` (the pull needs WRDS credentials)."
             )
         frames.append(kayla_returns_for_commodity(pd.read_parquet(path), row.commodity, row.ticker))
     returns = pd.concat(frames, ignore_index=True)

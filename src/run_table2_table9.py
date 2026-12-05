@@ -21,6 +21,7 @@ from commodity_factors import factor_returns
 from regression_config import (
     BASE_DIR,
     DATA_DIR,
+    MANIFEST_FILE,
     NW_LAGS,
     OUTPUT_DIR,
     RAW_CACHE_DIR,
@@ -315,14 +316,14 @@ def main():
         "sample_end": SAMPLE_END,
         "newey_west_lags": NW_LAGS,
         "table2_standard_errors": "clustered by month",
-        "input_manifest_sha256": hashlib.sha256(
-            (RAW_CACHE_DIR / "source_manifest.json").read_bytes()).hexdigest(),
+        "input_manifest_sha256": hashlib.sha256(MANIFEST_FILE.read_bytes()).hexdigest(),
         "pandas_version": pd.__version__,
         "code_hashes": {
             name: hashlib.sha256((BASE_DIR / name).read_bytes()).hexdigest()
             for name in ["src/build_futures_panel.py", "src/build_futures_returns.py",
                          "src/build_futures_signals.py", "src/part4_analysis.py",
-                         "src/build_regression_data.py", "src/commodity_factors.py",
+                         "src/build_regression_data.py", "src/build_futures_dataset.py",
+                         "src/commodity_factors.py",
                          "src/table2_regressions.py", "src/table9_spanning.py",
                          "src/run_table2_table9.py", "src/regression_config.py",
                          "src/regression_latex.py",

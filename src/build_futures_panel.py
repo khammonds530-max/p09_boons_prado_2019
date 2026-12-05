@@ -1,12 +1,6 @@
-
 """Construct monthly four-nearby futures panels from WRDS data."""
 
-from pathlib import Path
-
 import pandas as pd
-
-
-DATA_DIR = Path("_data")
 
 
 def build_futures_panel(df: pd.DataFrame) -> pd.DataFrame:
@@ -47,47 +41,3 @@ def build_futures_panel(df: pd.DataFrame) -> pd.DataFrame:
     assert df.groupby("month")["date_"].nunique().eq(1).all()
 
     return df.reset_index(drop=True)
-
-
-def build_all_panels():
-    """Build monthly panels for all 21 commodities."""
-
-    coverage = pd.read_csv(DATA_DIR / "wrds_commodity_coverage.csv")
-    panels = []
-
-    for row in coverage.itertuples(index=False):
-        raw = pd.read_parquet(
-            DATA_DIR / f"{row.ticker}_futures.parquet"
-        )
-
-        panel = build_futures_panel(raw)
-        panel["commodity"] = row.commodity
-        panel["ticker"] = row.ticker
-
-        panels.append(panel)
-
-        print(
-            f"{row.commodity}: "
-            f"{panel['month'].nunique()} months, "
-            f"{len(panel):,} observations"
-        )
-
-    combined = pd.concat(panels, ignore_index=True)
-
-    assert not combined.duplicated(
-        ["commodity", "month", "nearby_rank"]
-    ).any()
-
-    output = DATA_DIR / "futures_monthly_panel.parquet"
-
-    # Parquet does not support pandas Period dtype.
-    combined["month"] = combined["month"].astype(str)
-
-    combined.to_parquet(output, index=False)
-
-    print(f"\nTotal observations: {len(combined):,}")
-    print(f"Saved to {output}")
-
-
-if __name__ == "__main__":
-    build_all_panels()

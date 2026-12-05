@@ -1,15 +1,23 @@
-"""Committed, non-secret settings for Doris's historical Part 4 replication."""
+"""Committed, non-secret settings for Doris's historical Part 4 replication.
+
+Locations follow ``DATA_DIR``/``OUTPUT_DIR`` from ``settings.config`` (and so
+``.env``). The data window is not set here: the pull window is ``START_DATE``
+to ``END_DATE`` in ``settings.py``, and the replication sample ends at the
+paper's ``PAPER_END_DATE``.
+"""
 
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[1]
-DATA_DIR = BASE_DIR / "_data" / "part4"
-OUTPUT_DIR = BASE_DIR / "_output" / "part4"
-UNIVERSE_FILE = BASE_DIR / "data_manual" / "part4_commodities.csv"
-PULL_START = "1984-12-01"  # Prices needed for Jan-Dec 1985 realized signal warmup.
-PULL_END = "2014-02-28"
+from datastream_config import CLEAN_DIR, UNIVERSE_FILE  # noqa: F401 (re-exported)
+from settings import PAPER_END_DATE, config
+
+BASE_DIR = Path(config("BASE_DIR"))
+DATA_DIR = Path(config("DATA_DIR")) / "part4"
+OUTPUT_DIR = Path(config("OUTPUT_DIR")) / "part4"
+# Holding months evaluated: the Szymanowska et al. (2014) subsample used by the
+# paper (from January 1986) through the end of the paper's sample.
 SAMPLE_START = "1986-01"
-SAMPLE_END = "2014-02"
+SAMPLE_END = PAPER_END_DATE.strftime("%Y-%m")
 N_EXTREME = 4
 # The supplied table's mean t statistics are consistent with monthly iid SEs.
 # Also export HAC(1) sensitivity statistics; do not silently replace the main SE.

@@ -10,6 +10,7 @@ import pandas as pd
 from build_futures_panel import build_futures_panel
 from build_futures_returns import build_monthly_returns
 from build_futures_signals import calculate_basis
+from datastream_config import MANIFEST_FILE, clean_path
 from part4_analysis import (
     decomposition,
     maturity_signals,
@@ -52,10 +53,10 @@ def prepare():
     """Use Kayla's functions, then add signals and auditable roll components."""
     panels, returns, components, diagnostics = [], [], [], []
     for row in pd.read_csv(UNIVERSE_FILE).itertuples(index=False):
-        path = DATA_DIR / "raw" / f"{row.ticker}_futures.parquet"
+        path = clean_path(row.ticker)
         if not path.exists():
             raise FileNotFoundError(
-                f"Missing {path}. Run python src/pull_part4_wrds.py first."
+                f"Missing {path}. Run `doit futures_clean` (the pull needs WRDS credentials)."
             )
         raw = pd.read_parquet(path)
         if raw.duplicated(["futcode", "date_"]).any():
@@ -369,9 +370,7 @@ def main():
         "table5_first": str(valid5.holding_month.min()),
         "table5_last": str(valid5.holding_month.max()),
         "max_portfolio_identity_error": float(residual.abs().max()),
-        "input_manifest_sha256": hashlib.sha256(
-            (DATA_DIR / "source_manifest.json").read_bytes()
-        ).hexdigest(),
+        "input_manifest_sha256": hashlib.sha256(MANIFEST_FILE.read_bytes()).hexdigest(),
         "pandas_version": pd.__version__,
         "numpy_version": np.__version__,
         "code_hashes": {
@@ -385,7 +384,9 @@ def main():
                 "src/build_futures_panel.py",
                 "src/build_futures_returns.py",
                 "src/build_futures_signals.py",
-                "src/pull_part4_wrds.py",
+                "src/pull_datastream_futures.py",
+                "src/clean_datastream_futures.py",
+                "data_manual/datastream_series.csv",
                 "data_manual/part4_commodities.csv",
             ]
         },
@@ -406,7 +407,7 @@ def main():
         "roll-driven interpretation; this is not an out-of-sample trading-performance claim.\n\n"
         f"Maximum portfolio decomposition residual: {manifest['max_portfolio_identity_error']:.2e}.\n\n"
         "The paper uses 1960-08 through 2014-02 and CRB/FII; this run uses WRDS and a shorter, "
-        "unbalanced universe. HU gasoline ends in 2006; copper starts in 1988; rough rice starts "
+        "unbalanced universe. Gasoline is spliced from HU to RBOB in 2007; copper starts in 1988; rough rice starts "
         "in 1986. See coverage_diagnostics.csv and roll_event_diagnostics.csv. Anomalous "
         "contract changes are not assumed to be scheduled rolls. No exact-match claim is made. "
         "Signed overlap is the main convention; unsigned overlap and HAC(1) are sensitivities.\n"

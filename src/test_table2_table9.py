@@ -22,7 +22,7 @@ from build_regression_data import (
     second_slope,
 )
 from commodity_factors import factor_returns
-from regression_config import OUTPUT_DIR, RAW_CACHE_DIR
+from regression_config import CLEAN_DIR, OUTPUT_DIR, RAW_CACHE_DIR, SAMPLE_END, SAMPLE_START
 from regression_latex import num, pclause, pval, stars
 from run_table2_table9 import paper_targets, within_sample
 from table2_regressions import pooled_regression
@@ -236,7 +236,7 @@ def test_paper_targets_are_unique():
 
 def test_real_data_kayla_signals_match_part4_when_cache_exists():
     """On real WRDS data, Kayla's signals equal Part 4's except documented gap rows."""
-    if not (RAW_CACHE_DIR / "signals.parquet").exists() or not (RAW_CACHE_DIR / "raw").exists():
+    if not (RAW_CACHE_DIR / "signals.parquet").exists() or not CLEAN_DIR.exists():
         pytest.skip("WRDS cache not present (credentials required)")
     from build_regression_data import load_kayla_returns
 
@@ -244,6 +244,11 @@ def test_real_data_kayla_signals_match_part4_when_cache_exists():
     doris = pd.read_parquet(RAW_CACHE_DIR / "signals.parquet")
     doris["month"] = pd.PeriodIndex(doris.month, freq="M")
     merged = mine.merge(doris, on=["commodity", "month"], suffixes=("", "_part4"))
+    # The gap-row allowance is for the evaluated months. The pull now starts in
+    # 1973, and the two implementations treat a hole in the 12-month window
+    # differently; pre-1985 months enter no exhibit.
+    window = pd.period_range(pd.Period(SAMPLE_START, "M") - 13, SAMPLE_END, freq="M")
+    merged = merged[merged.month.isin(window)]
     both = merged.basis_momentum.notna() & merged.bm12.notna()
     assert np.allclose(merged.loc[both, "basis_momentum"], merged.loc[both, "bm12"], atol=1e-12, rtol=0)
     assert (merged.basis_momentum.isna() != merged.bm12.isna()).sum() <= 2

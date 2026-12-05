@@ -85,35 +85,102 @@ def task_config():
     }
 
 
-def task_part4_pull():
-    """Pull Doris's WRDS inputs with Kayla's source filters (credentials required)."""
-    from part4_config import DATA_DIR as PART4_DATA, UNIVERSE_FILE
-    from pull_part4_wrds import pull
+def task_futures_pull():
+    """Pull the Datastream futures series from WRDS (needs WRDS_USERNAME and ~/.pgpass).
+
+    Reruns when the window (START_DATE/END_DATE in settings.py), the committed
+    series map, or the pull code changes. The pull's manifest then re-downloads
+    only the series whose query, window or file changed; the rest are reused.
+    """
+    from datastream_config import MANIFEST_FILE, SERIES_FILE, load_series_map, raw_path
+
+    return {
+        "actions": ["python ./src/pull_datastream_futures.py"],
+        "file_dep": ["src/pull_datastream_futures.py", "src/datastream_config.py",
+                     "src/settings.py", SERIES_FILE],
+        "targets": [raw_path(sid) for sid in load_series_map().series_id] + [MANIFEST_FILE],
+        "clean": [],
+    }
+
+
+def task_futures_clean():
+    """Splice and tidy the pulled series into one contract-month file per commodity."""
     import pandas as pd
 
-    tickers = pd.read_csv(UNIVERSE_FILE).ticker
+    from datastream_config import (
+        COVERAGE_FILE,
+        MANIFEST_FILE,
+        SERIES_FILE,
+        UNIVERSE_FILE,
+        clean_path,
+        load_series_map,
+        raw_path,
+    )
+
+    series = load_series_map()
     return {
-        "actions": [pull],
-        "file_dep": ["src/pull_part4_wrds.py", "src/part4_config.py", UNIVERSE_FILE],
-        "targets": [PART4_DATA / "raw" / f"{ticker}_futures.parquet" for ticker in tickers]
-                   + [PART4_DATA / "source_manifest.json"],
+        "actions": ["python ./src/clean_datastream_futures.py"],
+        "file_dep": ["src/clean_datastream_futures.py", "src/datastream_config.py",
+                     SERIES_FILE, UNIVERSE_FILE, MANIFEST_FILE]
+                    + [raw_path(sid) for sid in series.loc[series.role.eq("use"), "series_id"]],
+        "targets": [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [COVERAGE_FILE],
         "clean": [],
+    }
+
+
+def clean_futures_files():
+    """The clean per-commodity files and the manifest, as file_dep for analysis tasks."""
+    import pandas as pd
+
+    from datastream_config import MANIFEST_FILE, UNIVERSE_FILE, clean_path
+
+    return [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [MANIFEST_FILE]
+
+
+def task_futures_dataset():
+    """Build Kayla's panel, returns and signals for every commodity and month."""
+    from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE
+
+    return {
+        "actions": ["python ./src/build_futures_dataset.py"],
+        "task_dep": ["futures_clean"],
+        "file_dep": ["src/build_futures_dataset.py", "src/build_futures_panel.py",
+                     "src/build_futures_returns.py", "src/build_futures_signals.py",
+                     "src/datastream_config.py", UNIVERSE_FILE] + clean_futures_files(),
+        "targets": [PANEL_FILE, RETURNS_FILE, SIGNALS_FILE],
+        "clean": True,
+    }
+
+
+def task_futures_overview():
+    """Commodity overview table and data-coverage plot."""
+    from datastream_config import RETURNS_FILE, SIGNALS_FILE
+
+    return {
+        "actions": ["python ./src/build_commodity_overview.py",
+                    "python ./src/plot_futures_coverage.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": ["src/build_commodity_overview.py", "src/plot_futures_coverage.py",
+                     "src/settings.py", RETURNS_FILE, SIGNALS_FILE],
+        "targets": [OUTPUT_DIR / "commodity_overview.csv",
+                    OUTPUT_DIR / "futures_data_coverage.png"],
+        "clean": True,
     }
 
 
 def task_part4():
     """Build Tables 4/5, diagnostics, monthly portfolios and paper comparisons."""
-    from part4_config import DATA_DIR as PART4_DATA, OUTPUT_DIR as PART4_OUTPUT, UNIVERSE_FILE
+    from part4_config import DATA_DIR as PART4_DATA
+    from part4_config import OUTPUT_DIR as PART4_OUTPUT
+    from part4_config import UNIVERSE_FILE
     from run_part4 import main
-    import pandas as pd
 
     return {
         "actions": [main],
-        "task_dep": ["part4_pull"],
-        "file_dep": ["src/run_part4.py", "src/part4_analysis.py", "src/part4_config.py", "src/pull_part4_wrds.py",
+        "task_dep": ["futures_clean"],
+        "file_dep": ["src/run_part4.py", "src/part4_analysis.py", "src/part4_config.py",
                      "src/build_futures_panel.py", "src/build_futures_returns.py", "src/build_futures_signals.py",
-                     UNIVERSE_FILE, PART4_DATA / "source_manifest.json"]
-                    + [PART4_DATA / "raw" / f"{ticker}_futures.parquet" for ticker in pd.read_csv(UNIVERSE_FILE).ticker],
+                     "src/settings.py", UNIVERSE_FILE] + clean_futures_files(),
         "targets": [PART4_OUTPUT / f"table{n}.{ext}" for n in [4, 5] for ext in ["csv", "tex", "html", "png"]]
                    + [PART4_OUTPUT / name for name in [
                        "run_manifest.json", "paper_comparison.csv", "table4_main_statistics.csv",
@@ -130,28 +197,24 @@ def task_part4():
 def task_regressions():
     """Build Table 2 (pooled regressions) and Table 9 (factor spanning tests).
 
-    Reuses the Part 4 WRDS cache and Kayla's panel/return/signal functions.
+    Reuses the clean Datastream futures and Kayla's panel/return/signal functions.
     """
-    import pandas as pd
-
-    from part4_config import DATA_DIR as PART4_DATA
     from part4_config import UNIVERSE_FILE
     from regression_config import DATA_DIR as REG_DATA
     from regression_config import OUTPUT_DIR as REG_OUTPUT
 
-    tickers = pd.read_csv(UNIVERSE_FILE).ticker
     tables = ["table2", "table2_panel_c", "table9", "table9_panel_a", "table9_correlations"]
     return {
         "actions": ["python ./src/run_table2_table9.py"],
         # part4 also writes the Part 4 signals/Table 5 series used in cross_checks.csv.
-        "task_dep": ["part4_pull", "part4"],
+        "task_dep": ["futures_clean", "part4"],
         "file_dep": ["src/run_table2_table9.py", "src/regression_config.py",
-                     "src/build_regression_data.py", "src/commodity_factors.py",
+                     "src/build_regression_data.py", "src/build_futures_dataset.py",
+                     "src/commodity_factors.py",
                      "src/table2_regressions.py", "src/table9_spanning.py",
                      "src/regression_latex.py", "src/build_futures_panel.py", "src/build_futures_returns.py",
                      "src/build_futures_signals.py", "src/part4_analysis.py",
-                     "src/part4_config.py", UNIVERSE_FILE, PART4_DATA / "source_manifest.json"]
-                    + [PART4_DATA / "raw" / f"{ticker}_futures.parquet" for ticker in tickers],
+                     "src/part4_config.py", "src/settings.py", UNIVERSE_FILE] + clean_futures_files(),
         "targets": [REG_OUTPUT / f"{name}.{ext}" for name in tables for ext in ["csv", "tex", "html"]]
                    + [REG_OUTPUT / name for name in [
                        "table2_statistics.csv", "table2_restriction_test.csv",

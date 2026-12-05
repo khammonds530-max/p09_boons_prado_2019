@@ -1,10 +1,6 @@
-
 """Calculate same-contract monthly futures returns from WRDS data."""
 
-from pathlib import Path
 import pandas as pd
-
-DATA_DIR = Path("_data")
 
 
 def build_monthly_returns(raw, panel):
@@ -70,47 +66,3 @@ def build_monthly_returns(raw, panel):
     ).where(valid_next_price)
 
     return result
-
-if __name__ == "__main__":
-    coverage = pd.read_csv(DATA_DIR / "wrds_commodity_coverage.csv")
-    panel = pd.read_parquet(DATA_DIR / "futures_monthly_panel.parquet")
-
-    all_returns = []
-
-    for row in coverage.itertuples(index=False):
-        raw = pd.read_parquet(
-            DATA_DIR / f"{row.ticker}_futures.parquet"
-        )
-
-        commodity_panel = panel[
-            panel["commodity"] == row.commodity
-        ].copy()
-
-        result = build_monthly_returns(raw, commodity_panel)
-        all_returns.append(result)
-
-        calculated = result["monthly_return"].notna().sum()
-        missing = result["monthly_return"].isna().sum()
-
-        print(
-            f"{row.commodity}: "
-            f"{calculated:,} returns, {missing} missing"
-        )
-
-    combined = pd.concat(all_returns, ignore_index=True)
-
-    output = DATA_DIR / "futures_monthly_returns.parquet"
-
-    # Parquet-compatible month columns
-    combined["month"] = combined["month"].astype(str)
-    combined["next_month"] = combined["next_month"].astype(str)
-
-    combined.to_parquet(output, index=False)
-
-    print(f"\nTotal observations: {len(combined):,}")
-    print(
-        "Total calculated returns:",
-        combined["monthly_return"].notna().sum()
-    )
-    print("Saved to:", output)
-

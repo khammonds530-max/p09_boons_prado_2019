@@ -1,6 +1,11 @@
 
-"""Interactive Basis-Momentum Explorer."""
+"""Interactive Basis-Momentum Explorer.
 
+Reads the panel, returns and signals written by ``src/build_futures_dataset.py``
+(run ``doit futures_dataset`` first). Start with ``streamlit run dashboard/app.py``.
+"""
+
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -18,7 +23,8 @@ st.set_page_config(
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "_data"
+sys.path.insert(0, str(ROOT / "src"))
+from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
 
 SIGNALS = {
     "Basis": "basis",
@@ -33,13 +39,13 @@ SIGNALS = {
 @st.cache_data
 def load_data():
     panel = pd.read_parquet(
-        DATA / "futures_monthly_panel.parquet"
+        PANEL_FILE
     )
     returns = pd.read_parquet(
-        DATA / "futures_monthly_returns.parquet"
+        RETURNS_FILE
     )
     signals = pd.read_parquet(
-        DATA / "futures_signals.parquet"
+        SIGNALS_FILE
     )
 
     for df in [panel, returns, signals]:
