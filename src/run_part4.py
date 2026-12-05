@@ -7,10 +7,13 @@ import os
 import numpy as np
 import pandas as pd
 
-from build_futures_panel import build_futures_panel
-from build_futures_returns import build_monthly_returns
 from build_futures_signals import calculate_basis
-from datastream_config import MANIFEST_FILE, clean_path
+from datastream_config import (
+    MANIFEST_FILE,
+    PANEL_FILE,
+    RETURNS_FILE,
+    clean_path,
+)
 from part4_analysis import (
     decomposition,
     maturity_signals,
@@ -46,28 +49,57 @@ def save_parquet(frame, path):
     for name in frame:
         if isinstance(frame[name].dtype, pd.PeriodDtype):
             frame[name] = frame[name].astype(str)
+    path.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(path, index=False)
 
 
 def prepare():
-    """Use Kayla's functions, then add signals and auditable roll components."""
+    """Load shared futures datasets and construct roll components."""
     panels, returns, components, diagnostics = [], [], [], []
+
+    shared_panel = pd.read_parquet(PANEL_FILE)
+    shared_returns = pd.read_parquet(RETURNS_FILE)
+
+    # Restore monthly period types after loading parquet.
+    for frame in [shared_panel, shared_returns]:
+        for col in ["month", "contract_month", "next_month"]:
+            if col in frame.columns:
+                frame[col] = pd.PeriodIndex(frame[col], freq="M")
+
     for row in pd.read_csv(UNIVERSE_FILE).itertuples(index=False):
         path = clean_path(row.ticker)
+
         if not path.exists():
             raise FileNotFoundError(
-                f"Missing {path}. Run `doit futures_clean` (the pull needs WRDS credentials)."
+                f"Missing {path}. Run `doit futures_clean`."
             )
+
         raw = pd.read_parquet(path)
+
         if raw.duplicated(["futcode", "date_"]).any():
-            raise ValueError(f"Duplicate contract-date: {row.commodity}")
-        panel = build_futures_panel(raw)
-        panel["commodity"], panel["ticker"] = row.commodity, row.ticker
-        ret = build_monthly_returns(raw, panel)
-        # Nonpositive prices cannot be used in the multiplicative decomposition.
-        ret.loc[ret.settlement.le(0) | ret.next_settlement.le(0), "monthly_return"] = (
-            np.nan
-        )
+            raise ValueError(
+                f"Duplicate contract-date: {row.commodity}"
+            )
+
+        panel = shared_panel.loc[
+            shared_panel["ticker"].eq(row.ticker)
+        ].copy()
+
+        ret = shared_returns.loc[
+            shared_returns["ticker"].eq(row.ticker)
+        ].copy()
+
+        if panel.empty or ret.empty:
+            raise ValueError(
+                f"Missing shared data for {row.commodity}"
+            )
+
+        # Nonpositive prices cannot be used in decomposition.
+        ret.loc[
+            ret.settlement.le(0) | ret.next_settlement.le(0),
+            "monthly_return"
+        ] = np.nan
+
         comp = decomposition(raw, panel, ret)
         panels.append(panel)
         returns.append(
