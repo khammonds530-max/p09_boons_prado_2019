@@ -97,8 +97,12 @@ def signals_and_outcomes(returns, panel):
     return combined
 
 
-def portfolio_series(returns, panel, common=False):
-    """Construct monthly characteristic-sorted portfolios."""
+def portfolio_series(returns, panel, common=True):
+    """Construct monthly characteristic-sorted portfolios.
+
+    By default, use commodities with all three signals available
+    so that the sorts share a common eligible universe.
+    """
 
     combined = signals_and_outcomes(returns, panel)
 
@@ -206,26 +210,56 @@ def period_stats(monthly):
     return pd.concat(results, ignore_index=True)
 
 def format_table1(stats):
-    """Reshape portfolio statistics into Table 1 format."""
+    """Reshape statistics into the paper's Table 1 layout."""
 
-    table = stats.pivot(
-        index=["period", "metric", "signal"],
-        columns="portfolio",
-        values=["avg_ret", "t_stat", "sharpe"],
-    )
-
-    table.columns = [
-        f"{stat}_{portfolio}"
-        for stat, portfolio in table.columns
+    columns = [
+        ("bm12", "High4"),
+        ("bm12", "Mid"),
+        ("bm12", "Low4"),
+        ("bm12", "High4-Low4"),
+        ("basis", "High4-Low4"),
+        ("momentum", "High4-Low4"),
     ]
 
-    table = table.reset_index()
+    labels = [
+        "BM High4",
+        "BM Mid",
+        "BM Low4",
+        "BM High4-Low4",
+        "Basis High4-Low4",
+        "Momentum High4-Low4",
+    ]
 
-    table["signal"] = table["signal"].replace(
-        SIGNAL_LABELS
-    )
+    statistics = {
+        "avg_ret": "Average return (%)",
+        "t_stat": "t-statistic",
+        "sharpe": "Sharpe ratio",
+    }
 
-    return table
+    rows = []
+
+    for (period, metric), group in stats.groupby(
+        ["period", "metric"], sort=False
+    ):
+        indexed = group.set_index(["signal", "portfolio"])
+
+        for stat, label in statistics.items():
+            row = {
+                "period": period,
+                "metric": metric,
+                "statistic": label,
+            }
+
+            for key, name in zip(columns, labels):
+                row[name] = (
+                    indexed.loc[key, stat]
+                    if key in indexed.index
+                    else np.nan
+                )
+
+            rows.append(row)
+
+    return pd.DataFrame(rows)
 
 def plot_figure1(monthly, start, end, filename):
     """Plot cumulative nearby and spreading strategy returns."""
@@ -282,7 +316,7 @@ def plot_figure1(monthly, start, end, filename):
                 "Nonpositive wealth: log plot is undefined."
             )
 
-        wealth = (1 + valid).cumprod()
+        wealth = np.log1p(valid).cumsum()
 
         wealth.index = pd.PeriodIndex(
             wealth.index, freq="M"
@@ -293,12 +327,21 @@ def plot_figure1(monthly, start, end, filename):
         ).to_timestamp(how="end")
 
         initial = pd.DataFrame(
-            1.0,
+            0.0,
             index=[initial_date],
             columns=SIGNALS,
         )
 
         wealth = pd.concat([initial, wealth])
+        
+        # Preserve calendar gaps without imputing missing returns.
+        calendar_dates = pd.period_range(
+            start=pd.Period(initial_date, freq="M"),
+            end=pd.Period(valid.index[-1], freq="M"),
+            freq="M",
+        ).to_timestamp(how="end")
+
+        wealth = wealth.reindex(calendar_dates)
 
         for signal in SIGNALS:
 
@@ -313,13 +356,12 @@ def plot_figure1(monthly, start, end, filename):
             )
 
         ax.set_title(
-            f"Cumulative {metric} returns"
-            + (f" ({missing} months omitted)" if missing else "")
+            f"Cumulative {metric} returns (1986–2014)"
+            + (f" — {missing} missing month(s)" if missing else "")
         )
 
-        ax.set_yscale("log")
-        ax.set_ylabel("Value of $1 invested")
-        ax.axhline(1, linestyle="--", linewidth=0.7)
+        ax.set_ylabel("Cumulative log return")
+        ax.axhline(0, linestyle="--", linewidth=0.7)
         ax.legend()
         ax.grid(alpha=0.2)
 
@@ -398,6 +440,13 @@ def main():
     table1.round(3).to_html(
         OUTPUT_DIR / "table1.html",
         index=False,
+    )
+    
+    table1.to_latex(
+        OUTPUT_DIR / "table1.tex",
+        index=False,
+        float_format="%.3f",
+        escape=True,
     )
 
     plot_figure1(

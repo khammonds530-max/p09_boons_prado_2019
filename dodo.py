@@ -218,6 +218,8 @@ def task_part2():
                 "table1_statistics.csv",
                 "table1.csv",
                 "table1.html",
+                "table1.tex",
+                "high4_low4.csv",
                 "figure1_all_historical.png",
             ]
         ],
