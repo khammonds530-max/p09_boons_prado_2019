@@ -127,6 +127,44 @@ def task_part4():
     }
 
 
+def task_regressions():
+    """Build Table 2 (pooled regressions) and Table 9 (factor spanning tests).
+
+    Reuses the Part 4 WRDS cache and Kayla's panel/return/signal functions.
+    """
+    import pandas as pd
+
+    from part4_config import DATA_DIR as PART4_DATA
+    from part4_config import UNIVERSE_FILE
+    from regression_config import DATA_DIR as REG_DATA
+    from regression_config import OUTPUT_DIR as REG_OUTPUT
+
+    tickers = pd.read_csv(UNIVERSE_FILE).ticker
+    tables = ["table2", "table2_panel_c", "table9", "table9_panel_a", "table9_correlations"]
+    return {
+        "actions": ["python ./src/run_table2_table9.py"],
+        # part4 also writes the Part 4 signals/Table 5 series used in cross_checks.csv.
+        "task_dep": ["part4_pull", "part4"],
+        "file_dep": ["src/run_table2_table9.py", "src/regression_config.py",
+                     "src/build_regression_data.py", "src/commodity_factors.py",
+                     "src/table2_regressions.py", "src/table9_spanning.py",
+                     "src/regression_latex.py", "src/build_futures_panel.py", "src/build_futures_returns.py",
+                     "src/build_futures_signals.py", "src/part4_analysis.py",
+                     "src/part4_config.py", UNIVERSE_FILE, PART4_DATA / "source_manifest.json"]
+                    + [PART4_DATA / "raw" / f"{ticker}_futures.parquet" for ticker in tickers],
+        "targets": [REG_OUTPUT / f"{name}.{ext}" for name in tables for ext in ["csv", "tex", "html"]]
+                   + [REG_OUTPUT / name for name in [
+                       "table2_statistics.csv", "table2_restriction_test.csv",
+                       "table9_spanning_statistics.csv", "table9_joint_tests.csv",
+                       "factors_monthly.csv", "factor_memberships.csv",
+                       "paper_comparison.csv", "paper_comparison_post1986.tex",
+                       "cross_checks.csv", "results.md",
+                       "results_macros.tex", "run_manifest.json"]]
+                   + [REG_DATA / f"{name}.parquet" for name in ["characteristics", "kayla_returns"]],
+        "clean": [],
+    }
+
+
 def task_summary_stats():
     """Generate summary statistics tables"""
     file_dep = ["./src/example_table.py"]
