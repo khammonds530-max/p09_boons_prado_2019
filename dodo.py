@@ -94,35 +94,9 @@ def task_config():
 
 
 def task_futures_pull():
-    """Explicitly download or refresh WRDS futures data."""
+    """Download WRDS futures data or reuse the validated local cache."""
     return {
         "actions": ["python ./src/pull_datastream_futures.py"],
-        "uptodate": [False],
-        "clean": [],
-    }
-
-def task_futures_restore():
-    """Restore and validate the shared futures cache without WRDS."""
-    from datastream_config import (
-        MANIFEST_FILE,
-        SERIES_FILE,
-        load_series_map,
-        raw_path,
-    )
-
-    return {
-        "actions": ["python ./src/restore_futures_cache.py"],
-        "file_dep": [
-            "src/restore_futures_cache.py",
-            "src/pull_datastream_futures.py",
-            "src/datastream_config.py",
-            "src/settings.py",
-            SERIES_FILE,
-        ],
-        "targets": [
-            raw_path(sid)
-            for sid in load_series_map().series_id
-        ] + [MANIFEST_FILE],
         "uptodate": [False],
         "clean": [],
     }
@@ -145,7 +119,7 @@ def task_futures_clean():
     series = load_series_map()
     return {
         "actions": ["python ./src/clean_datastream_futures.py"],
-        "task_dep": ["futures_restore"],
+        "task_dep": ["futures_pull"],
         "file_dep": ["src/clean_datastream_futures.py", "src/datastream_config.py",
                      SERIES_FILE, UNIVERSE_FILE, MANIFEST_FILE]
                     + [raw_path(sid) for sid in series.loc[series.role.eq("use"), "series_id"]],
