@@ -8,10 +8,10 @@ also appear as Tables 4 and 5 in the
 
 ## Run from a clean clone
 
-From the repository root, install `requirements.txt` in your project environment.
-WRDS access to `tr_ds_fut` is required. Configure your own libpq `.pgpass` file
-(on Unix it should have mode 0600). Supply `WRDS_USERNAME` if there is no
-WRDS-specific username entry. Do not commit passwords or any `.env` file.
+From the repository root, install `requirements.txt` in your project environment
+and set up WRDS access as described in [data methods](data_pull_methodology.md)
+(`WRDS_USERNAME` in `.env`, password in your own `~/.pgpass`). Do not commit
+passwords or any `.env` file.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -22,31 +22,27 @@ python -m pytest -q src/test_part4.py
 Equivalent individual steps:
 
 ```bash
-python src/pull_part4_wrds.py
+python src/pull_datastream_futures.py
+python src/clean_datastream_futures.py
 python src/run_part4.py
 jupytext --to notebook --output _output/04_part4_analysis.ipynb src/04_part4_analysis.ipynb.py
 jupyter nbconvert --execute --to notebook --inplace _output/04_part4_analysis.ipynb
 ```
 
-The current historical replication does **not** update the tables through 2026.
-Its committed evaluation dates are in `src/part4_config.py`. Changing the
-historical versus update sample is a research decision, not a secret `.env`
-setting. Inputs begin in December 1984 to provide twelve realized 1985 monthly
-returns for the first possible January 1986 evaluation. Some commodities start
-later, so the panel is unbalanced.
+The historical replication evaluates holding months 1986-01 through
+`PAPER_END_DATE` (2014-02). The data window is committed in `src/settings.py`;
+the pull runs from the start of Datastream (1973) to `END_DATE`, so the
+signals have their twelve months of history before January 1986 and the same
+data serve the update. Some commodities start later, so the panel is
+unbalanced.
 
-## What is reused from Kayla
+## Data and what is reused from Kayla
 
-`pull_part4_wrds.py` uses Kayla's Datastream table join and exact
-contract-name/ticker/USD filters. `data_manual/part4_commodities.csv` makes the
-21-commodity mapping explicit; WRDS metadata was checked before pulling it.
-There is no dependence on the missing `wrds_commodity_coverage.csv`.
-
-The query downloads only the last settlement observation of each **individual
-contract-month**. This is lossless for Kayla's month-end panel and same-contract
-monthly return functions, but cannot support daily roll-timing extensions.
-These compact WRDS records are under `_data/part4/raw/`; do not mistake them
-for daily data or overwrite Kayla's `_data` products with them.
+The pull, the series map (composite series, and the rice, gasoline and lumber
+splices) and the cleaning rules are documented in
+[data methods](data_pull_methodology.md). The clean files keep Kayla's schema:
+one row per contract and month with the contract's last settlement in that
+month, which is lossless for her month-end panel and same-contract returns.
 
 The runner directly calls her `build_futures_panel`, `build_monthly_returns`
 and `calculate_basis` functions, without changing their source files. Her
@@ -134,8 +130,8 @@ reported target, reproduced value and difference is in `paper_comparison.csv`;
 no matching filters or numeric tolerances are tuned to force agreement.
 The predeclared floating-point identity tolerance is 1e-12 in decimal returns.
 
-Known coverage limits: HU gasoline ends in December 2006; no automatic splice
-to reformulated gasoline is made. Copper starts in July 1988 and rough rice
+Known coverage limits: gasoline is spliced from HU to RBOB from the January
+2007 contract, as the paper splices HU/RB (see the data methods page). Copper starts in July 1988 and rough rice
 in August 1986, before additional signal warmup. WRDS contains a small number
 of irregular first-contract changes in rough rice and silver. These are
 quarantined and listed in `roll_event_diagnostics.csv`; their months may be
@@ -157,7 +153,7 @@ All generated files are under `_output/part4/` and ignored by Git:
 - `run_manifest.json`: sample settings, input manifest hash and code hashes.
 
 WRDS data, hashes and download dates are documented locally in
-`_data/part4/source_manifest.json`. Restricted raw records are not registered
+`_data/futures/source_manifest.json`. Restricted raw records are not registered
 for public download. `reports/part4_section.tex` can be included in the team's
 main report after `doit part4`. ChartBook registration covers only generated
 aggregate statistics and the analysis-tour notebook; no site is published here.

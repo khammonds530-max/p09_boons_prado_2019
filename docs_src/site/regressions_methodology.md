@@ -11,18 +11,18 @@ post-1986 alphas, which are the comparable targets for our 1986+ sample.
 
 ```bash
 python -m pip install -r requirements.txt
-doit regressions        # runs part4_pull and part4 first if needed
+doit regressions        # runs futures_pull, futures_clean and part4 first if needed
 python -m pytest -q src/test_table2_table9.py
 ```
 
 WRDS access is required only for the first data pull (see
-[Part 4 methods](part4_methodology.md) for `.pgpass` setup).
+[data methods](data_pull_methodology.md)).
 
 ## How it builds on the existing pipeline
 
 | Step | Code reused | Added here |
 |---|---|---|
-| Raw WRDS records | Doris's cached pull (`_data/part4/raw`, Kayla's query and filters) | nothing; no second download |
+| WRDS records | the shared clean Datastream futures (`_data/futures/clean`) | nothing; no second download |
 | Month-end panel and same-contract returns | Kayla's `build_futures_panel`, `build_monthly_returns` | nonpositive-price guard (same as Part 4) |
 | Basis, momentum, basis-momentum | Kayla's `calculate_basis`, `calculate_momentum`, `calculate_basis_momentum` | `M^T2`, `B^T2`, `Curv`, `dSlope` |
 | High4/Mid/Low4 portfolios | Doris's `sort_members`, `portfolio_mean` | the seven benchmark factors |
@@ -84,12 +84,12 @@ The headline comparable numbers (post-1986) line up closely:
 
 | Statistic | Paper post-1986 | This replication |
 |---|---|---|
-| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.45 (4.17) |
-| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 2.87 (5.50) |
-| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.24 (3.52) |
-| Table 9 BM nearby α, BGR | 12.46 (3.65) | 12.50 (3.71) |
-| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.22 (5.64) |
-| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.32 (4.87) |
+| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.38 (4.11) |
+| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 2.79 (5.30) |
+| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.33 (3.67) |
+| Table 9 BM nearby α, BGR | 12.46 (3.65) | 12.35 (3.73) |
+| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.23 (5.65) |
+| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.34 (4.88) |
 
 This table is written by hand for the reader. The authoritative values come
 from code, in `paper_comparison.csv` and `results.md`.
@@ -104,22 +104,11 @@ per-commodity returns reproduce the paper's Table IA.I: Rough Rice volatility is
 **Differences worth discussing:**
 
 1. **Basis is not subsumed in our sample.** In model (7) the nearby coefficient is
-   12.53 (t 2.81), against the paper's post-1986 3.64 (t 0.96). The gap is about
-   1.5 combined standard errors, with the same sign. None of the following
-   explains it:
-   - active contract cycles only for metals and cattle, or traded contracts only
-     (11.9 to 12.0);
-   - dropping the commodities with missing coverage, gasoline and copper (12.3);
-   - winsorizing;
-   - commodity × calendar-month fixed effects (11.7);
-   - subperiods (14.8 for 1986–1999, 14.2 for 2000–2014);
-   - leaving out any one commodity (10.7 to 14.3).
-
-   Without fixed effects, basis alone has the expected negative sign. The positive
-   coefficient comes from variation within each commodity over time. The most
-   likely cause is a difference between CRB and Datastream curve prices.
+   12.52 (t 2.85), against the paper's post-1986 3.64 (t 0.96). The gap is about
+   1.5 combined standard errors, with the same sign. A likely cause, not tested
+   here, is a difference between CRB and Datastream curve prices.
 2. **Panel C restriction.** `lambda_M = -lambda_M^T2` is not rejected for nearby
-   returns. For spreading returns the coefficient sum is −0.39, close to the −0.36
+   returns. For spreading returns the coefficient sum is −0.38, close to the −0.36
    implied by the paper's own estimates. The test rejects because that small sum
    is estimated precisely, not because of a sign or magnitude reversal.
 3. **Change in slope is weaker** than in the paper's full sample, and its
@@ -128,11 +117,11 @@ per-commodity returns reproduce the paper's Table IA.I: Rough Rice volatility is
    only, and WRDS Datastream starts around 1977 (1973 for silver, cocoa and orange
    juice), so there is no like-for-like target.
 4. **R² convention.** We report the unadjusted R², which includes the fixed
-   effects. The paper's values match our adjusted R²: 0.16 against 0.16 for
+   effects. The paper's values match our adjusted R²: 0.17 against 0.16 for
    nearby and 0.06 against 0.05 for spreading in model (7) post-1986.
-5. **Coverage.** Gasoline ends in 2006-10, whereas the paper splices in RBOB
-   ("HU/RB"; RBOB is on WRDS from 2005-10). Copper starts in 1988-07, the
-   earliest COMEX copper on WRDS.
+5. **Coverage.** Gasoline is spliced from HU to RBOB from the January 2007
+   contract, as the paper splices "HU/RB" (see the data methods page). Copper
+   starts in 1988-07, the earliest COMEX copper on WRDS.
 
 The paper's full-sample (1960–2014) numbers cannot be replicated from WRDS, so
 the post-1986 column is the target. No filters or tolerances were tuned to match
@@ -142,28 +131,27 @@ the paper.
 
 Kayla's signals equal Doris's independently coded signals to machine
 precision on every jointly available observation. Basis-momentum availability
-differs in two commodity-months:
+differs in one commodity-month:
 
 - **Rough Rice 1987-11.** A second-nearby row is missing in 1986-11.
   `calculate_basis_momentum` shifts realized returns by row, not by calendar
   month, so it bridges the gap and uses one stale return. Part 4 correctly
   leaves this value missing.
-- **Gasoline 2006-10.** The contract series is ending, so there is no
-  second-nearby row at t, and Kayla's function returns missing.
+
+(Before the HU/RBOB splice, gasoline 2006-10 also differed, because the HU
+series ended there; the splice removed that case.)
 
 The only factor-month affected is holding month 1987-12. Every other month
 equals Doris's Table 5 High4 − Low4 series exactly. **To discuss with Kayla:**
 reindexing to a full calendar inside `calculate_basis_momentum`, as Part 4
-does, would remove both cases.
+does, would remove this case.
 
 **Energy roll rule (also for Kayla).** `build_futures_panel` requires the
 *contract month* to be after t+2, but the paper restricts *expiration* to be
 after t+2. Crude oil, heating oil and gasoline expire in the month before
-delivery, so most selected front contracts expire in t+2. Filtering on
-`lasttrddate` instead changes about 920 energy commodity-months. Tested in
-memory together with the calendar fix, λ_BM nearby moves from 8.45 to 8.86 and
-the basis coefficient from 12.53 to 12.69, so the conclusions are unchanged.
-These functions are left as Kayla wrote them.
+delivery, so most selected front contracts expire in t+2; filtering on
+`lasttrddate` instead would change the selected contracts for the energy
+commodities. These functions are left as Kayla wrote them.
 
 ## Outputs
 

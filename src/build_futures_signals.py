@@ -1,10 +1,6 @@
-
 """Calculate futures characteristics for the basis-momentum replication."""
 
-from pathlib import Path
 import pandas as pd
-
-DATA_DIR = Path("_data")
 
 
 def calculate_basis(df):
@@ -130,67 +126,3 @@ def calculate_basis_momentum(df):
     wide["basis_momentum"] = wide[1] - wide[2]
 
     return wide[["basis_momentum"]].reset_index()
-
-
-if __name__ == "__main__":
-    df = pd.read_parquet(
-        DATA_DIR / "futures_monthly_returns.parquet"
-    )
-
-    basis = calculate_basis(df)
-    momentum = calculate_momentum(df)
-    basis_momentum = calculate_basis_momentum(df)
-
-    # Ensure consistent month types
-    for signals in [basis, momentum, basis_momentum]:
-        signals["month"] = pd.PeriodIndex(
-            signals["month"], freq="M"
-        )
-
-    combined = (
-        basis
-        .merge(
-            momentum,
-            on=["commodity", "month"],
-            validate="one_to_one"
-        )
-        .merge(
-            basis_momentum,
-            on=["commodity", "month"],
-            validate="one_to_one"
-        )
-    )
-
-    assert not combined.duplicated(
-        ["commodity", "month"]
-    ).any()
-
-    print("Total commodity-months:", len(combined))
-
-    print("\nValid observations per signal:")
-    print(
-        combined[
-            ["basis", "momentum", "basis_momentum"]
-        ].notna().sum()
-    )
-
-    complete = combined.dropna(
-        subset=["basis", "momentum", "basis_momentum"]
-    )
-
-    print("\nMonths with all three signals:", len(complete))
-
-    print("\nComplete observations by commodity:")
-    print(
-        complete.groupby("commodity")
-        .size()
-        .to_string()
-    )
-
-    # Save the full dataset, including missing observations
-    combined["month"] = combined["month"].astype(str)
-
-    output = DATA_DIR / "futures_signals.parquet"
-    combined.to_parquet(output, index=False)
-
-    print("\nSaved to:", output)

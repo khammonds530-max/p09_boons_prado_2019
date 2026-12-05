@@ -5,12 +5,37 @@ p09_boons_prado_2019
 
 Replication of Boons and Prado (2019) - Basis-Momentum.
 
+## Data: WRDS Datastream futures
+
+All exhibits read one pull of WRDS Datastream commodity futures. Copy
+`.env.example` to `.env` and set `WRDS_USERNAME` (the password is read from your
+own `~/.pgpass`; nothing secret is committed). Then, from the repository root:
+
+```bash
+doit futures_pull futures_clean futures_dataset futures_overview
+python -m pytest -q src/test_datastream_futures.py src/test_futures_dataset.py
+streamlit run dashboard/app.py    # interactive explorer of the panel and signals
+```
+
+The window is committed in `src/settings.py` (`START_DATE`, `PAPER_END_DATE`,
+`END_DATE`), never read from `.env`. The 21 commodities and the Datastream
+series behind each one, including the rough rice, gasoline and lumber splices,
+are in `data_manual/datastream_series.csv`. Raw files, a provenance manifest,
+the clean per-commodity files and a coverage table go to the ignored
+`_data/futures/`. `futures_dataset` runs Kayla's panel, return and signal
+builders on the clean files and saves `futures_monthly_panel.parquet`,
+`futures_monthly_returns.parquet` and `futures_signals.parquet` there (all
+months through `END_DATE`; read by the dashboard). `futures_overview` writes
+`_output/commodity_overview.csv` (paper sample) and
+`_output/futures_data_coverage.png`. See
+[data methods](docs_src/site/data_pull_methodology.md).
+
 ## Doris: Part 4 — Tables 4 and 5
 
 This branch adds the maturity tests (supplied IA.XI) and spot/roll decomposition
 (supplied IA.XV), based on Kayla's unchanged WRDS panel/return functions.
-Install `requirements.txt`, configure your own authorized WRDS `.pgpass`, then
-run from the repository root:
+Install `requirements.txt`, set up WRDS access as above, then run from the
+repository root:
 
 ```bash
 doit part4
@@ -19,8 +44,8 @@ python -m pytest -q src/test_part4.py
 
 Results: `_output/part4/table4.html` and `table5.html` (also CSV/LaTeX/PNG),
 with generated findings in `_output/part4/results.md` and monthly audit trails.
-Raw inputs stay local in ignored `_data/part4/`. No passwords or raw WRDS data
-are committed. The historical evaluation is 1986-01 through 2014-02, not a
+Inputs are the clean futures in ignored `_data/futures/`. No passwords or raw
+WRDS data are committed. The historical evaluation is 1986-01 through 2014-02, not a
 current-data update. Sample/source differences and overlap-convention
 sensitivity are explicit; exact matching to paper numbers is not claimed.
 
@@ -34,7 +59,7 @@ Local test and fresh-clone evidence is recorded in
 
 This adds the pooled predictive regressions (course Table 2 = JF Table II) and the
 basis-momentum factor spanning tests (course Table 9 = 2017 manuscript Table 9 = JF
-Table III Panel B). It reuses Doris's cached WRDS pull, Kayla's panel/return/signal
+Table III Panel B). It reuses the shared Datastream futures data, Kayla's panel/return/signal
 functions unchanged, and Doris's High4/Low4 portfolio rules. From the repository root:
 
 ```bash
@@ -52,17 +77,17 @@ The report section is [reports/table2_table9_section.tex](reports/table2_table9_
 Add it to the main report with `\input{table2_table9_section.tex}` (needs `booktabs`);
 all of its numbers are generated macros, so rerunning `doit regressions` updates the text.
 
-**Setup.** `doit regressions` depends on `part4_pull`, so a first run needs the same WRDS
-`.pgpass` as Part 4; later runs reuse the local cache. Run `doit` inside the project
+**Setup.** `doit regressions` depends on `futures_clean`, so a first run needs WRDS
+access; later runs reuse the local cache. Run `doit` inside the project
 environment: the task calls `python`, and a different interpreter on your `PATH` will fail.
 
 **Headline results** (post-1986, the paper's comparable column):
 
 | | Paper | Ours |
 |---|---|---|
-| λ_BM nearby, model (7) | 8.22 (t 4.09) | 8.45 (t 4.17) |
-| λ_BM spreading, model (7) | 2.75 (t 5.10) | 2.87 (t 5.50) |
-| BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi | 14.10 / 12.46 | 14.24 / 12.50 |
+| λ_BM nearby, model (7) | 8.22 (t 4.09) | 8.38 (t 4.11) |
+| λ_BM spreading, model (7) | 2.75 (t 5.10) | 2.79 (t 5.30) |
+| BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi | 14.10 / 12.46 | 14.33 / 12.35 |
 
 Basis-momentum predicts nearby and spreading returns, momentum is subsumed, and neither
 benchmark model spans the basis-momentum factors, as in the paper.
@@ -72,22 +97,19 @@ benchmark model spans the basis-momentum factors, as in the paper.
 - *Sample and universe match the paper's post-1986 column:* holding months 1986-01 to
   2014-02 and the paper's 21 "small sample" commodities. Comparisons with the paper's
   1960–2014 numbers show lower t statistics and factor means because the sample is shorter.
-- *Basis coefficient:* 12.53 (t 2.81) vs 3.64 (t 0.96) in model (7). It has the same sign
-  and is about 1.5 standard errors apart. It is not explained by coverage, contract
-  liquidity, outliers, seasonality, subperiods or any single commodity; the most likely cause
-  is CRB vs Datastream curve prices.
+- *Basis coefficient:* 12.52 (t 2.85) vs 3.64 (t 0.96) in model (7). It has the same sign
+  and is about 1.5 standard errors apart. A likely cause, not tested here, is CRB vs
+  Datastream curve prices.
 - *Panel C (spreading):* the paper reports it for 1960–2014 only. WRDS Datastream starts
   around 1977, so there is no like-for-like target.
-- *R²:* we report unadjusted R². The paper's values match our adjusted R² (0.16 vs 0.16
+- *R²:* we report unadjusted R². The paper's values match our adjusted R² (0.17 vs 0.16
   nearby, 0.06 vs 0.05 spreading).
-- *Coverage:* gasoline ends in 2006-10 (the paper splices in RBOB) and copper starts in 1988-07,
-  the earliest available on WRDS.
+- *Coverage:* gasoline is spliced from HU to RBOB from the January 2007 contract, as the paper
+  splices HU/RB; copper starts in 1988-07, the earliest available on WRDS.
 
 **Open upstream items (Kayla's code, unchanged here):** the panel filters energy contracts
 on contract month rather than expiry, and `calculate_basis_momentum` can bridge a one-month
-gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`). Testing
-both fixes moved λ_BM nearby to 8.86 and the basis coefficient to 12.69, leaving the
-conclusions unchanged.
+gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
 
 ## Quick Start
 

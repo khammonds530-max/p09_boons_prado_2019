@@ -147,9 +147,32 @@ if "STATA_EXE" in cli_vars:
 else:
     defaults["STATA_EXE"] = get_stata_exe()
 
-## Dates
-defaults["START_DATE"] = datetime.strptime("1913-01-01", "%Y-%m-%d")
-defaults["END_DATE"] = datetime.strptime("2024-12-31", "%Y-%m-%d")
+## Credentials default to empty so that every module imports, and the offline
+## test suite runs, on a machine with no .env (for example the CI runner).
+defaults["WRDS_USERNAME"] = ""
+
+## The data window: committed constants, not settings. Two people with
+## different `.env` files who build the same commit must get the same bytes, so
+## `.env` holds only secrets and machine facts (WRDS_USERNAME, DATA_DIR) and
+## anything that changes what is computed lives here. `config("END_DATE")`
+## raises, so a stale `.env` cannot override them: `from settings import
+## START_DATE, END_DATE`. Moving a date is a commit, and `doit` re-pulls because
+## every pull task lists this file in its `file_dep` and the pull's manifest
+## records the window it was run with.
+##
+## START_DATE is the start of Boons and Prado's sample (July 1959, the inception
+## of futures trading in their CRB data). WRDS Datastream begins in 1973, so the
+## pull asks for the paper's window and takes whatever Datastream has; the
+## first month of each commodity is reported in the coverage table.
+START_DATE = datetime.strptime("1959-07-01", "%Y-%m-%d")
+## PAPER_END_DATE is the end of the paper's sample (February 2014): the
+## replication exhibits stop here, so their numbers are comparable to the paper.
+PAPER_END_DATE = datetime.strptime("2014-02-28", "%Y-%m-%d")
+## END_DATE is the data cutoff of this edition, used by the update. It is the
+## last month-end with prices for all 21 commodities on WRDS Datastream: the
+## CME Group contracts (grains, meats, energy, metals) end on 2026-04-03 in the
+## current WRDS vintage, while the ICE softs run later.
+END_DATE = datetime.strptime("2026-03-31", "%Y-%m-%d")
 
 
 ## File paths
@@ -183,6 +206,11 @@ defaults = {
 }
 
 
+## Committed constants: config() refuses them, so that neither .env, the
+## environment, nor the command line can change what a commit computes.
+COMMITTED_CONSTANTS = ("START_DATE", "PAPER_END_DATE", "END_DATE")
+
+
 def config(
     var_name,
     default=None,
@@ -198,7 +226,16 @@ def config(
     3. Settings.py file
     4. Defaults defined in-line in the local file
     5. Error
+
+    The committed constants (START_DATE, PAPER_END_DATE, END_DATE) are not
+    settings and are refused here: import them from this module instead.
     """
+    if var_name in COMMITTED_CONSTANTS:
+        raise ValueError(
+            f"{var_name} is a committed constant in settings.py, not a setting: "
+            f"`from settings import {var_name}`. It is never read from .env, "
+            "the environment, or the command line."
+        )
 
     # 1. Command line arguments (highest priority)
     if var_name in cli_vars and cli_vars[var_name] is not None:
