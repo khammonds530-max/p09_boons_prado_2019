@@ -178,11 +178,14 @@ st.divider()
 # Dashboard tabs
 # --------------------------------------------------
 
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
     "Futures Curves",
     "Historical Returns",
     "Signal Explorer",
     "Commodity Rankings",
+    "Monitor",
+    "Trading Costs",
+    "Robustness",
 ])
 
 # --------------------------------------------------
@@ -241,7 +244,7 @@ with tab1:
             ticktext=["T1", "T2", "T3", "T4"],
         )
 
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
         prices = curve.set_index("nearby_rank")["settlement"]
 
@@ -276,7 +279,7 @@ with tab1:
                 ]
             ],
             hide_index=True,
-            use_container_width=True,
+            width="stretch",
         )
 
 # --------------------------------------------------
@@ -319,7 +322,7 @@ with tab2:
 
     fig.update_yaxes(tickformat=".0%")
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
     summary = (
         commodity_returns.groupby("Contract")["monthly_return"]
@@ -342,7 +345,7 @@ with tab2:
             ]
         ].round(2),
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
     )
 
 # --------------------------------------------------
@@ -381,7 +384,7 @@ with tab3:
         fig.update_yaxes(tickformat=".0%")
         fig.add_hline(y=0, line_dash="dash")
 
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     else:
         st.info("Select at least one characteristic.")
@@ -462,15 +465,228 @@ with tab4:
     fig.update_yaxes(autorange="reversed")
     fig.update_xaxes(tickformat=".0%")
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
     st.dataframe(
         rankings[
             ["commodity", signal_column, "Portfolio"]
         ],
         hide_index=True,
-        use_container_width=True,
+        width="stretch",
     )
+
+# --------------------------------------------------
+# Extension tabs: monitor, trading costs, robustness
+# (outputs of `doit extension`; see README "Extension")
+# --------------------------------------------------
+
+import plotly.graph_objects as go
+
+import extension_analysis as ext
+from part2_analysis import signals_and_outcomes
+from settings import config
+
+EXT_DIR = Path(config("OUTPUT_DIR")) / "extension"
+EXT_COLORS = {"nearby": "#2a78d6", "spreading": "#eb6834"}
+EXT_LABELS = {"nearby": "Nearby", "spreading": "Spreading"}
+EXT_FILES = [
+    "monitor_current_positions", "monitor_tracking", "monitor_rolling",
+    "monitor_long_short", "costs_turnover", "costs_net_returns",
+    "robustness_exclusions", "robustness_liquidity",
+]
+
+
+@st.cache_data
+def load_extension():
+    """Generated extension tables, keyed by file name."""
+    return {
+        name: pd.read_csv(EXT_DIR / f"{name}.csv", dtype={"holding_month": str, "month": str})
+        for name in EXT_FILES
+    }
+
+
+@st.cache_data
+def load_combined():
+    """Formation-month signals and next-month outcomes (Part 2's input)."""
+    return signals_and_outcomes(pd.read_parquet(RETURNS_FILE), pd.read_parquet(PANEL_FILE))
+
+
+def event_lines(fig):
+    """Mark the end of the paper's sample and the publication date."""
+    for month, text in [(ext.PAPER_SAMPLE[1], "Paper sample ends"), ("2019-02", "Published")]:
+        x = pd.Period(month, freq="M").to_timestamp(how="end")
+        fig.add_vline(x=x, line_dash="dash", line_color="#898781")
+        fig.add_annotation(x=x, y=1, yref="paper", text=text, showarrow=False,
+                           font=dict(color="#898781", size=11), xanchor="left", yanchor="top")
+
+
+def to_dates(months):
+    return pd.PeriodIndex(months, freq="M").to_timestamp(how="end")
+
+
+try:
+    extension = load_extension()
+except FileNotFoundError:
+    extension = None
+
+missing_extension = (
+    "Extension outputs not found. Run `doit extension` (or `doit`) first."
+)
+
+with tab5:
+    st.subheader("Basis-Momentum Monitor")
+    if extension is None:
+        st.warning(missing_extension)
+    else:
+        positions = extension["monitor_current_positions"]
+        bm_positions = positions[positions.signal.eq("bm12")]
+        formed = bm_positions.month.iloc[0]
+        held = bm_positions.holding_month.iloc[0]
+        st.markdown(
+            f"Signals formed at the end of **{formed}**; positions are held during "
+            f"**{held}**. To refresh, set `END_DATE` in `src/settings.py` to the latest "
+            "complete month and run `doit`."
+        )
+        c1, c2 = st.columns(2)
+        for column, side, label in [(c1, "High4", "Long (High4)"), (c2, "Low4", "Short (Low4)")]:
+            rows = bm_positions[bm_positions.portfolio.eq(side)]
+            column.markdown(f"**{label}**")
+            column.dataframe(
+                rows[["rank", "commodity", "signal_value"]].rename(
+                    columns={"signal_value": "basis-momentum"}
+                ),
+                hide_index=True, width="stretch",
+            )
+
+        tracking = extension["monitor_tracking"]
+        bm = tracking[tracking.signal.eq("bm12") & tracking.portfolio.eq("High4-Low4")]
+        st.markdown("**Is it still working?** BM High4–Low4, annualized")
+        st.dataframe(
+            bm[["period", "window", "metric", "avg_ret", "t_stat", "sharpe", "n_months"]]
+            .round(2),
+            hide_index=True, width="stretch",
+        )
+
+        ls = extension["monitor_long_short"].set_index("holding_month")
+        fig = go.Figure()
+        for metric in ["nearby", "spreading"]:
+            fig.add_trace(go.Scatter(
+                x=to_dates(ls.index), y=ext.cumulative_log_return(ls[metric]),
+                name=EXT_LABELS[metric], line=dict(color=EXT_COLORS[metric], width=2),
+            ))
+        event_lines(fig)
+        fig.update_layout(title="Cumulative log return, BM High4–Low4",
+                          hovermode="x unified", yaxis_title="Cumulative log return")
+        st.plotly_chart(fig, width="stretch")
+
+        rolling = extension["monitor_rolling"]
+        fig = go.Figure()
+        for metric in ["nearby", "spreading"]:
+            r = rolling[rolling.metric.eq(metric)]
+            fig.add_trace(go.Scatter(
+                x=to_dates(r.holding_month), y=r.t_stat, name=EXT_LABELS[metric],
+                line=dict(color=EXT_COLORS[metric], width=2),
+            ))
+        fig.add_hline(y=1.96, line_color="#898781")
+        event_lines(fig)
+        fig.update_layout(title=f"Rolling {ext.ROLLING_MONTHS}-month t statistic (line at 1.96)",
+                          hovermode="x unified", yaxis_title="t statistic")
+        st.plotly_chart(fig, width="stretch")
+
+with tab6:
+    st.subheader("Can You Trade It? Returns After Costs")
+    if extension is None:
+        st.warning(missing_extension)
+    else:
+        st.markdown(
+            "Turnover counts every contract traded, including rolls into the next "
+            "contract. Cost is charged per unit of notional traded, one way."
+        )
+        c1, c2 = st.columns([1, 2])
+        metric = c1.radio("Strategy", ["nearby", "spreading"], format_func=EXT_LABELS.get)
+        bps = c2.slider("Cost per unit traded (bps, one way)", 0, 60, 10)
+
+        ls = extension["monitor_long_short"].set_index("holding_month")
+        trades = extension["costs_turnover"]
+        trades = trades[trades.metric.eq(metric)]
+        gross = ls[metric]
+        net = ext.net_of_costs(gross, trades, bps)
+        be = ext.break_even_bps(gross, trades)
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Gross return (% / yr)", f"{1200 * gross.mean():.2f}")
+        m2.metric(f"Net at {bps} bps (% / yr)", f"{1200 * net.mean():.2f}")
+        m3.metric("Break-even cost (bps)", f"{be:.0f}")
+        roll_share = trades.roll_turnover.mean() / trades.turnover.mean()
+        m4.metric("Turnover from rolls", f"{roll_share:.0%}")
+
+        fig = go.Figure()
+        for series, name, dash in [(gross, "Gross", "solid"), (net, f"Net of {bps} bps", "dot")]:
+            fig.add_trace(go.Scatter(
+                x=to_dates(series.index), y=ext.cumulative_log_return(series), name=name,
+                line=dict(color=EXT_COLORS[metric], width=2, dash=dash),
+            ))
+        event_lines(fig)
+        fig.update_layout(title=f"{EXT_LABELS[metric]} BM High4–Low4, gross and net",
+                          hovermode="x unified", yaxis_title="Cumulative log return")
+        st.plotly_chart(fig, width="stretch")
+
+        grid = extension["costs_net_returns"]
+        st.dataframe(
+            grid[grid.metric.eq(metric)][
+                ["period", "cost_bps", "avg_ret", "t_stat", "sharpe", "break_even_bps",
+                 "avg_monthly_turnover", "avg_monthly_roll_turnover"]
+            ].round(2),
+            hide_index=True, width="stretch",
+        )
+
+with tab7:
+    st.subheader("How Robust Is It?")
+    if extension is None:
+        st.warning(missing_extension)
+    else:
+        st.markdown(
+            "Drop commodities and pick a window; the exact Table 1 sorts rerun on the "
+            "rest. Signals outside the window are not used."
+        )
+        combined = load_combined()
+        names = sorted(combined.commodity.unique())
+        thin = extension["robustness_liquidity"].commodity.head(ext.N_THIN_MARKETS).tolist()
+        c1, c2 = st.columns([2, 1])
+        preset = c2.selectbox("Preset", ["None", "Thinnest markets"] + list(ext.SECTORS))
+        default = thin if preset == "Thinnest markets" else ext.SECTORS.get(preset, [])
+        dropped = c1.multiselect("Commodities to exclude", names, default=default)
+        first = int(str(combined.month.min())[:4])
+        last = int(str(combined.month.max())[:4])
+        years = st.slider("Formation years", first, last, (1986, last))
+
+        with st.spinner("Rerunning the sorts..."):
+            custom, _ = ext.portfolios(combined, exclude=dropped,
+                                       start=f"{years[0]}-01", end=f"{years[1]}-12")
+            base, _ = ext.portfolios(combined, start=f"{years[0]}-01", end=f"{years[1]}-12")
+        periods = {"Selected window": (f"{years[0]}-01", None)}
+        rows = []
+        for label, monthly in [("All commodities", base), ("Your selection", custom)]:
+            sel = monthly[monthly.signal.eq("bm12") & monthly.portfolio.eq("High4-Low4")]
+            table = ext.stats_by_period(sel, periods, keys=("metric",))
+            rows.append(table.assign(universe=label))
+        st.dataframe(
+            pd.concat(rows)[["universe", "metric", "avg_ret", "t_stat", "sharpe", "n_months"]]
+            .round(2),
+            hide_index=True, width="stretch",
+        )
+
+        st.markdown("**Precomputed: drop each commodity, each sector, or the thinnest markets**")
+        robust = extension["robustness_exclusions"]
+        period = st.radio("Period", ["Paper sample", "Full sample"], horizontal=True)
+        view = robust[robust.period.eq(period) & robust.metric.eq("nearby")].sort_values("avg_ret")
+        fig = go.Figure(go.Scatter(
+            x=view.avg_ret, y=view.label, mode="markers",
+            marker=dict(size=10, color=EXT_COLORS["nearby"]),
+            customdata=view.t_stat, hovertemplate="%{y}: %{x:.2f}% (t = %{customdata:.2f})",
+        ))
+        fig.update_layout(height=750, xaxis_title="Nearby BM High4–Low4 (% per year)",
+                          showlegend=False)
+        st.plotly_chart(fig, width="stretch")
 
 # --------------------------------------------------
 # Footer

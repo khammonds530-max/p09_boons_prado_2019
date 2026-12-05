@@ -25,6 +25,7 @@ DOIT_CONFIG = {
         "part2",
         "part4",
         "regressions",
+        "extension",
     ],
 }
 
@@ -233,6 +234,36 @@ def task_part4():
                        "table4_memberships.csv", "table5_memberships.csv"]]
                    + [PART4_DATA / f"{name}.parquet" for name in ["panel", "returns", "signals", "components"]],
         "clean": [],
+    }
+
+
+def task_extension():
+    """Build the extension: basis-momentum monitor, trading costs and robustness."""
+    from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+
+    names = [
+        "monitor_current_positions.csv", "monitor_tracking.csv", "monitor_rolling.csv",
+        "monitor_long_short.csv", "monitor_cumulative.png", "costs_turnover.csv",
+        "costs_net_returns.csv", "costs_net_returns.png", "robustness_exclusions.csv",
+        "robustness_liquidity.csv", "robustness_exclusions.png", "results.md",
+    ]
+    return {
+        "actions": ["python ./src/run_extension.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": [
+            "src/run_extension.py",
+            "src/extension_analysis.py",
+            "src/part2_analysis.py",
+            "src/part4_analysis.py",
+            "src/part4_config.py",
+            "src/datastream_config.py",
+            "src/settings.py",
+            UNIVERSE_FILE,
+            PANEL_FILE,
+            RETURNS_FILE,
+        ] + clean_futures_files(),
+        "targets": [OUTPUT_DIR / "extension" / name for name in names],
+        "clean": True,
     }
 
 

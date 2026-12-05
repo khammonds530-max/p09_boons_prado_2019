@@ -160,6 +160,52 @@ contract too close to expiry; the old rule is kept as a robustness note in the m
 **Open upstream item (Kayla's code, unchanged here):** `calculate_basis_momentum` can bridge a one-month
 gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
 
+## Extension
+
+> **Draft for the team.** The rubric grades the extension against this section and
+> the scope agreed at the consultation. Check this wording against that agreement
+> before submission.
+
+**What the paper claims.** Basis-momentum sorts earn large returns in commodity
+futures, beyond basis and momentum, in 1960–2014.
+
+**What it does not do.** It reports gross returns only, stops in 2014, and does not
+show whether the result depends on particular commodities. An investor cannot tell
+from the paper whether the signal still works, survives trading costs, or rests on
+a few thin markets.
+
+**What we built.** A basis-momentum monitor on top of the replication, using the
+exact Table 1 sorts:
+
+1. **Monitor:** this month's High4/Low4 positions, and performance in the paper
+   sample, since the paper's sample, since publication and over the last 36 and
+   12 months, with 60-month rolling significance.
+2. **Trading costs:** turnover measured on contracts, so rolls count as trades;
+   returns net of costs from 0 to 50 bps per unit traded; the break-even cost.
+3. **Robustness:** the sorts rerun without each commodity, each sector, or the five
+   thinnest markets, plus a dashboard tab that reruns them live for any exclusion
+   and window.
+
+**Who would use it.** A commodity portfolio manager or researcher deciding whether
+to trade or build on basis-momentum: what to hold now, whether it still pays after
+costs, and whether it depends on any one market.
+
+**How we know it worked.** `src/test_extension.py` checks turnover, roll counting,
+net returns and exclusions on hand-built inputs, and checks on the real data that
+the monitor equals Table 1's High4−Low4 exactly.
+
+**Run it:**
+
+```bash
+doit extension                     # included in plain `doit`
+python -m pytest -q src/test_extension.py
+streamlit run dashboard/app.py     # Monitor, Trading Costs and Robustness tabs
+```
+
+Outputs are in `_output/extension/`. The current findings are written to
+`_output/extension/results.md` by the code. Method, limitations and tests:
+[extension methods](docs_src/site/extension_methodology.md).
+
 ## Quick Start
 
 The quickest way to run code in this repo is to use the following steps.
