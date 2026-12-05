@@ -517,7 +517,7 @@ def event_lines(fig):
         x = pd.Period(month, freq="M").to_timestamp(how="end")
         fig.add_vline(x=x, line_dash="dash", line_color="#898781")
         fig.add_annotation(x=x, y=1, yref="paper", text=text, showarrow=False,
-                           font=dict(color="#898781", size=11), xanchor="left", yanchor="top")
+                           font={"color": "#898781", "size": 11}, xanchor="left", yanchor="top")
 
 
 def to_dates(months):
@@ -572,7 +572,7 @@ with tab5:
         for metric in ["nearby", "spreading"]:
             fig.add_trace(go.Scatter(
                 x=to_dates(ls.index), y=ext.cumulative_log_return(ls[metric]),
-                name=EXT_LABELS[metric], line=dict(color=EXT_COLORS[metric], width=2),
+                name=EXT_LABELS[metric], line={"color": EXT_COLORS[metric], "width": 2},
             ))
         event_lines(fig)
         fig.update_layout(title="Cumulative log return, BM High4–Low4",
@@ -585,7 +585,7 @@ with tab5:
             r = rolling[rolling.metric.eq(metric)]
             fig.add_trace(go.Scatter(
                 x=to_dates(r.holding_month), y=r.t_stat, name=EXT_LABELS[metric],
-                line=dict(color=EXT_COLORS[metric], width=2),
+                line={"color": EXT_COLORS[metric], "width": 2},
             ))
         fig.add_hline(y=1.96, line_color="#898781")
         event_lines(fig)
@@ -623,7 +623,7 @@ with tab6:
         for series, name, dash in [(gross, "Gross", "solid"), (net, f"Net of {bps} bps", "dot")]:
             fig.add_trace(go.Scatter(
                 x=to_dates(series.index), y=ext.cumulative_log_return(series), name=name,
-                line=dict(color=EXT_COLORS[metric], width=2, dash=dash),
+                line={"color": EXT_COLORS[metric], "width": 2, "dash": dash},
             ))
         event_lines(fig)
         fig.update_layout(title=f"{EXT_LABELS[metric]} BM High4–Low4, gross and net",
@@ -681,7 +681,7 @@ with tab7:
         view = robust[robust.period.eq(period) & robust.metric.eq("nearby")].sort_values("avg_ret")
         fig = go.Figure(go.Scatter(
             x=view.avg_ret, y=view.label, mode="markers",
-            marker=dict(size=10, color=EXT_COLORS["nearby"]),
+            marker={"size": 10, "color": EXT_COLORS["nearby"]},
             customdata=view.t_stat, hovertemplate="%{y}: %{x:.2f}% (t = %{customdata:.2f})",
         ))
         fig.update_layout(height=750, xaxis_title="Nearby BM High4–Low4 (% per year)",

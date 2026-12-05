@@ -31,8 +31,10 @@ ROLLING_MONTHS = 60
 COST_GRID_BPS = [0, 2, 5, 10, 20, 50]
 N_THIN_MARKETS = 5
 
-# Sector of each commodity in the 21-commodity sample, following the seven
-# sector groups the paper uses for its sector portfolios (Table 10).
+# Sector of each commodity in the 21-commodity sample. The seven sector names
+# are the paper's (Table 10 sector portfolios); the paper does not list members,
+# so the assignment, in particular cotton and lumber as industrial materials,
+# is ours.
 SECTORS = {
     "Energy": ["Crude Oil", "Heating Oil", "Gasoline"],
     "Grains": ["Corn", "Wheat", "Oats", "Rough Rice"],
@@ -207,7 +209,7 @@ def turnover(weights):
     """
     months = pd.PeriodIndex(sorted(weights.month.unique()), freq="M")
     by_month = {str(m): g for m, g in weights.groupby("month")}
-    rows, previous, previous_month = [], None, None
+    rows, previous, previous_month, previous_sides = [], None, None, {}
     for month in months:
         now = by_month[str(month)]
         current = now.set_index(["commodity", "futcode"]).weight

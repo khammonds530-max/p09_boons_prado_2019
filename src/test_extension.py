@@ -146,6 +146,7 @@ def test_rolling_window_needs_most_of_its_months():
 
 def test_thinnest_markets_have_the_lowest_total_open_interest():
     def frame(oi):
+        """Two contracts at two month-ends, each with open interest ``oi``."""
         return pd.DataFrame({
             "date_": ["2000-01-31", "2000-01-31", "2000-02-29", "2000-02-29"],
             "openinterest": [oi, oi, oi, oi],
@@ -170,6 +171,7 @@ def test_every_commodity_belongs_to_exactly_one_sector():
 
 
 def outputs_or_skip(*paths):
+    """Skip the test, naming the first missing output, unless all exist."""
     missing = [p for p in paths if not p.exists()]
     if missing:
         pytest.skip(f"Run `doit part2 extension` first (missing {missing[0].name})")
