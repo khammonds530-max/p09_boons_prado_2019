@@ -24,40 +24,38 @@ Rows are labelled by formation month t; ``holding_month`` = t + 1.
 
 import pandas as pd
 
-from build_futures_dataset import panel_and_returns
 from build_futures_signals import (
     calculate_basis,
     calculate_basis_momentum,
     calculate_momentum,
 )
-from datastream_config import clean_path
-from regression_config import CLEAN_DIR, DATA_DIR, UNIVERSE_FILE
 
+from datastream_config import RETURNS_FILE
+from regression_config import DATA_DIR
 
-def kayla_returns_for_commodity(raw, commodity, ticker):
-    """Kayla's returns for one commodity, built as in ``build_futures_dataset``."""
-    _, returns = panel_and_returns(raw, commodity, ticker)
+def load_futures_returns(path=RETURNS_FILE):
+    """Load the shared monthly futures returns dataset."""
+    returns = pd.read_parquet(path)
+
+    returns["month"] = pd.PeriodIndex(
+        returns["month"], freq="M"
+    )
+
+    returns.loc[
+        returns.settlement.le(0) |
+        returns.next_settlement.le(0),
+        "monthly_return"
+    ] = float("nan")
+
+    if returns.duplicated(
+        ["commodity", "month", "nearby_rank"]
+    ).any():
+        raise ValueError("Non-unique commodity-month-nearby_rank")
+
     return returns[
-        ["commodity", "ticker", "month", "nearby_rank", "futcode", "settlement",
-         "monthly_return"]
-    ]
-
-
-def load_kayla_returns(universe_file=UNIVERSE_FILE, clean_dir=CLEAN_DIR):
-    """Concatenate Kayla's returns frame across the committed 21-commodity universe."""
-    frames = []
-    for row in pd.read_csv(universe_file).itertuples(index=False):
-        path = clean_path(row.ticker, clean_dir)
-        if not path.exists():
-            raise FileNotFoundError(
-                f"Missing {path}. Run `doit futures_clean` (the pull needs WRDS credentials)."
-            )
-        frames.append(kayla_returns_for_commodity(pd.read_parquet(path), row.commodity, row.ticker))
-    returns = pd.concat(frames, ignore_index=True)
-    returns["month"] = pd.PeriodIndex(returns.month, freq="M")
-    if returns.duplicated(["commodity", "month", "nearby_rank"]).any():
-        raise ValueError("Non-unique commodity-month-nearby_rank in Kayla returns")
-    return returns
+        ["commodity", "ticker", "month", "nearby_rank",
+         "futcode", "settlement", "monthly_return"]
+    ].copy()
 
 
 def second_slope(returns):
@@ -135,7 +133,7 @@ def save(characteristics, returns, data_dir=DATA_DIR):
 
 def main():
     """Build and cache the characteristic panel."""
-    returns = load_kayla_returns()
+    returns = load_futures_returns()
     characteristics = build_characteristics(returns)
     save(characteristics, returns)
     print(characteristics.drop(columns=["commodity"]).describe().T.to_string())

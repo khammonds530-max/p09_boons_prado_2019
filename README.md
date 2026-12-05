@@ -7,14 +7,29 @@ Replication of Boons and Prado (2019) - Basis-Momentum.
 
 ## Data: WRDS Datastream futures
 
-All exhibits read one pull of WRDS Datastream commodity futures. Copy
-`.env.example` to `.env` and set `WRDS_USERNAME` (the password is read from your
-own `~/.pgpass`; nothing secret is committed). Then, from the repository root:
+All replication analyses use a shared WRDS Datastream commodity futures
+dataset. On the first run, WRDS Datastream access is required. Copy
+`.env.example` to `.env` and set `WRDS_USERNAME`. Configure your WRDS
+password in your local `~/.pgpass` file.
+
+From the repository root, with the project environment activated, run:
 
 ```bash
-doit futures_pull futures_clean futures_dataset futures_overview
-python -m pytest -q src/test_datastream_futures.py src/test_futures_dataset.py
-streamlit run dashboard/app.py    # interactive explorer of the panel and signals
+doit
+```
+
+The pipeline automatically downloads missing or invalid raw files, validates
+the local cache, cleans the futures data, builds the shared monthly panel,
+returns and signals, and generates the replication tables and figures.
+
+Subsequent runs reuse validated local data without requiring a WRDS
+connection. Raw licensed data and credentials must not be committed to Git.
+
+To run the tests and launch the interactive dashboard:
+
+```bash
+python -m pytest -q src/
+streamlit run dashboard/app.py
 ```
 
 The window is committed in `src/settings.py` (`START_DATE`, `PAPER_END_DATE`,
@@ -29,6 +44,36 @@ months through `END_DATE`; read by the dashboard). `futures_overview` writes
 `_output/commodity_overview.csv` (paper sample) and
 `_output/futures_data_coverage.png`. See
 [data methods](docs_src/site/data_pull_methodology.md).
+
+## Part 2 — Table 1 and Figure 1
+
+Replicates the basis, momentum and basis-momentum portfolio sorts using
+the shared monthly futures panel and returns. Commodities are sorted into
+High4, Mid and Low4 portfolios, with nearby and spreading returns evaluated
+using a common eligible commodity universe at portfolio formation.
+
+From the repository root:
+
+```bash
+doit part2
+python -m pytest -q src/test_part2_analysis.py
+```
+
+Results are saved to `_output/part2/`, including:
+
+- `table1.csv`, `table1.tex` and `table1.html`: portfolio statistics.
+- `table1_statistics.csv`: statistics across historical and extended periods.
+- `figure1_all_historical.png`: historical cumulative log portfolio returns.
+- `monthly_portfolio_returns.csv`: monthly portfolio returns.
+- `table1_memberships.csv`: portfolio formation audit trail.
+- `high4_low4.csv`: monthly long-short factor returns.
+
+The historical evaluation covers January 1986 through February 2014.
+Missing returns are not imputed. Figure 1 uses common observed months
+across the three strategies within each panel.
+
+Tests verify portfolio construction and consistency with the Table 5
+nearby futures portfolios over jointly available observations.
 
 ## Doris: Part 4 — Tables 4 and 5
 
@@ -202,7 +247,7 @@ ruff format . && ruff check --select I --fix . && ruff check --fix .
 
  - I'm using the `doit` Python module as a task runner. It works like `make` and
    the associated `Makefile`s. To rerun the code, install `doit`
-   (https://pydoit.org/) and execute the command `doit` from the `src`
+   (https://pydoit.org/) and execute the command `doit` from the repository
    directory. Note that doit is very flexible and can be used to run code
    commands from the command prompt, thus making it suitable for projects that
    use scripts written in multiple different programming languages.
