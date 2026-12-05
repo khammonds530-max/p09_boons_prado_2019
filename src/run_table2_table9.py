@@ -16,7 +16,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from build_regression_data import build_characteristics, load_kayla_returns, save
+from build_regression_data import build_characteristics, load_futures_returns, save
 from commodity_factors import factor_returns
 from regression_config import (
     BASE_DIR,
@@ -266,7 +266,7 @@ def write_findings(table2, spanning, joint, eq_p, checks, summary, comparison):
 def main():
     """Build characteristics, factors, both tables, comparisons and provenance."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    returns = load_kayla_returns()
+    returns = load_futures_returns()
     all_characteristics = build_characteristics(returns)
     save(all_characteristics, returns)
     characteristics = within_sample(all_characteristics)

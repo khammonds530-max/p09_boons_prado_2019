@@ -238,9 +238,9 @@ def test_real_data_kayla_signals_match_part4_when_cache_exists():
     """On real WRDS data, Kayla's signals equal Part 4's except documented gap rows."""
     if not (RAW_CACHE_DIR / "signals.parquet").exists() or not CLEAN_DIR.exists():
         pytest.skip("WRDS cache not present (credentials required)")
-    from build_regression_data import load_kayla_returns
+    from build_regression_data import load_futures_returns
 
-    mine = build_characteristics(load_kayla_returns())
+    mine = build_characteristics(load_futures_returns())
     doris = pd.read_parquet(RAW_CACHE_DIR / "signals.parquet")
     doris["month"] = pd.PeriodIndex(doris.month, freq="M")
     merged = mine.merge(doris, on=["commodity", "month"], suffixes=("", "_part4"))
