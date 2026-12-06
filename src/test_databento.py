@@ -121,6 +121,9 @@ def test_reused_instrument_id_is_assigned_by_expiry():
         "settlement": [150.0, 152.0, 450.0],
         "open_interest": [1.0, 2.0, 3.0],
     })
+
+    settlements["instrument_id"] = settlements["instrument_id"].astype("object")
+    definitions["instrument_id"] = definitions["instrument_id"].astype("uint32")
     out = pdb.assign_contracts(settlements, definitions).sort_values("date")
     assert out.raw_symbol.tolist() == ["GFQ2", "GFQ2", "LBSF9"]  # expiry day still counts
     late = settlements.assign(date=pd.to_datetime(["2019-02-28"] * 3))
@@ -137,6 +140,9 @@ def test_post_expiry_prints_are_not_looked_up_again():
         "instrument_id": [2, 2, 3], "date": pd.to_datetime(["2010-09-30", "2010-10-29", "2010-10-29"]),
         "settlement": [110.0, 111.0, 50.0], "open_interest": [1.0, 2.0, 3.0],
     })
+
+    settlements["instrument_id"] = settlements["instrument_id"].astype("object")
+    definitions["instrument_id"] = definitions["instrument_id"].astype("uint32")
     # 2010-10-29 is the day after GFV0 expired: a cash-settlement print, not missing.
     # Instrument 3 has no definition at all and still needs one.
     assert pdb.needing_definition(settlements, definitions).instrument_id.tolist() == [3]

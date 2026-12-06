@@ -168,9 +168,14 @@ def assign_contracts(settlements, definitions):
     definition with that id whose expiration is the first on or after the
     settlement date. Settlements with no such definition get missing fields.
     """
-    left = settlements.assign(date=pd.to_datetime(settlements.date)).sort_values("date")
+    left = settlements.assign(
+        instrument_id=settlements.instrument_id.astype("int64"),
+        date=pd.to_datetime(settlements.date),
+    ).sort_values("date")
+
     right = definitions.assign(
-        expiry_day=pd.to_datetime(definitions.expiration).dt.normalize()
+        instrument_id=definitions.instrument_id.astype("int64"),
+        expiry_day=pd.to_datetime(definitions.expiration).dt.normalize(),
     ).sort_values("expiry_day")
     merged = pd.merge_asof(left, right, left_on="date", right_on="expiry_day",
                            by="instrument_id", direction="forward")
@@ -190,7 +195,8 @@ def needing_definition(settlements, definitions):
     if open_rows.empty or definitions.empty:
         return open_rows
     expiries = definitions.assign(
-        expiry_day=pd.to_datetime(definitions.expiration).dt.normalize()
+        instrument_id=definitions.instrument_id.astype("int64"),
+        expiry_day=pd.to_datetime(definitions.expiration).dt.normalize(),
     ).sort_values("expiry_day")
     previous = pd.merge_asof(open_rows.sort_values("date"), expiries[["instrument_id", "expiry_day"]],
                              left_on="date", right_on="expiry_day", by="instrument_id",
