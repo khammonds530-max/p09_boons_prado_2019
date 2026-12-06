@@ -192,7 +192,11 @@ differences all concern basis as a predictor of spreading returns (Table 1 basis
 spreading High4–Low4 and the Table 2 basis coefficients are significant here but
 not in the paper; Table 2 spreading momentum is in the band but not significant
 here, unlike in the paper). They are marked as expected failures with
-their reasons, not loosened. The rule was set on 2026-12-06, after the results
+their reasons, not loosened. The effect comes from five markets with seasonal
+curves together (`doit basis_diagnostic`, a diagnostic only: all reported results
+use the 21 commodities), and Szymanowska et al. (2014), whose data the paper says
+it largely shares, also find that basis predicts spreading returns. Details:
+[Tables 2 and 9 methods](docs_src/site/regressions_methodology.md). The rule was set on 2026-12-06, after the results
 were known; it is the conventional 95% band applied to every statistic alike.
 
 ## Update: after the paper's sample and after publication

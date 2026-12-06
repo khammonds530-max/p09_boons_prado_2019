@@ -104,10 +104,10 @@ per-commodity returns reproduce the paper's Table IA.I: Rough Rice volatility is
 **Differences worth discussing:**
 
 1. **Basis is not subsumed in our sample.** In model (7) the nearby coefficient is
-   12.31 (t 2.78), against the paper's post-1986 3.64 (t 0.96). The gap is about
-   1.5 combined standard errors, with the same sign. A likely cause, not tested
-   here, is a difference between CRB and Datastream curve prices. The energy roll
-   rule is not the cause: the coefficient is 12.52 (t 2.85) under the old rule.
+   12.31 (t 2.78), against the paper's post-1986 3.64 (t 0.96), and the spreading
+   coefficient 6.76 (t 3.40) against 1.86 (t 1.21). Basis-momentum itself
+   matches (8.50 vs 8.22; 3.00 vs 2.75), and so does its subsumption of momentum.
+   See *Basis and spreading returns* below.
 2. **Panel C restriction.** `lambda_M = -lambda_M^T2` is not rejected for nearby
    returns. For spreading returns the coefficient sum is −0.34, close to the −0.36
    implied by the paper's own estimates. The test rejects because that small sum
@@ -127,6 +127,51 @@ per-commodity returns reproduce the paper's Table IA.I: Rough Rice volatility is
 The paper's full-sample (1960–2014) numbers cannot be replicated from WRDS, so
 the post-1986 column is the target. No filters or tolerances were tuned to match
 the paper.
+
+## Basis and spreading returns
+
+The paper finds that basis-momentum is "the only robust predictor of spreading
+returns" and that basis adds nothing once basis-momentum is included. In our
+data basis predicts spreading returns on its own (model (5): 5.48, t 2.94,
+against the paper's full-sample 0.26, t 0.24) and alongside basis-momentum
+(model (7): 6.76, t 3.40), and Table 1's basis High4–Low4 spreading return is
+2.84% (t 3.11) against 0.27% (t 0.28). Basis-momentum's own coefficient barely
+changes when basis is added (3.11 to 3.00), so in our data the two carry largely
+separate information: basis-momentum is distinct, but basis is not redundant.
+
+**Ruled out.** Our code (it reproduces the paper's basis *nearby* sort, −6.39 vs
+−6.07, and every basis-momentum spreading number); the sample period (we compare
+with the paper's own 1986–2014 column); the energy roll rule (2.88 to 2.84); and
+Datastream data errors (from 2010 Datastream's settlements equal the exchange's,
+per the Databento validation, for exactly the commodities that drive the gap).
+
+**Where it comes from.** `doit basis_diagnostic` reruns the Table 1 sorts without
+selected commodities (`_output/replication/basis_spreading_diagnostic.csv`). No
+single market explains the gap, but together five markets with strongly seasonal
+curves (lean hogs, lumber, oats, rough rice, wheat) do: without them the basis
+spreading return is 1.14% (t 1.62), no longer significant. The effect is also
+concentrated in 2000–2014. This is a diagnostic, not an alternative replication:
+every reported result uses all 21 commodities, and the exclusion moves the basis
+*nearby* return away from the paper (−8.89 vs −6.07), so no subset matches
+everything.
+
+**The literature disagrees on this point.** The paper's footnote 17 notes that
+Szymanowska et al. (2014) find the basis predicts spreading returns, and
+attributes it to their bi-monthly sampling; the paper also says its data are
+substantially identical to Szymanowska et al.'s for 1986–2010. Szymanowska et
+al. report basis-sorted term (spreading) premia of 1–3% a year; ours, sampled
+monthly like the paper's, is 2.84%.
+
+**A likely mechanism, not yet tested.** For seasonal commodities the first two
+contracts straddle a harvest or production season, so the basis swings with the
+season and then narrows predictably as the contracts approach delivery, which is
+a spreading return. The regressions' commodity fixed effects remove each
+commodity's average level but not its calendar-month pattern, so seasonal basis
+variation can still predict returns. Adding commodity-by-calendar-month fixed
+effects would test this. The paper's CRB data may also record a different set of
+contract months for seasonal commodities than the exchange lists, which would
+change the measured second-nearby contract; we cannot test that without the CRB
+data.
 
 ## Validation against Part 4 (`cross_checks.csv`)
 

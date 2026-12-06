@@ -120,3 +120,17 @@ def test_replicated_value_matches_the_paper(row):
             f"{row.ours:.2f} vs paper {row.paper_value:.2f} (band +/- {row.tolerance:.2f})")
     assert row.passes, (f"significance or sign differs: ours t = {row.our_t:.2f}, "
                         f"paper t = {row.paper_t:.2f}")
+
+
+def test_basis_diagnostic_keeps_the_reported_sample_first():
+    """The diagnostic's first row is the reported (all-21) Table 1 basis result."""
+    path = rt.REPLICATION_DIR / "basis_spreading_diagnostic.csv"
+    table1 = rt.OUTPUT_DIR / "part2" / "table1_statistics.csv"
+    if not (path.exists() and table1.exists()):
+        pytest.skip("Run `doit basis_diagnostic part2` first")
+    diag = pd.read_csv(path)
+    assert diag.removed.fillna("").iloc[0] == ""
+    stats = pd.read_csv(table1)
+    row = stats.loc[stats.period.eq("paper_comparison") & stats.signal.eq("basis")
+                    & stats.portfolio.eq("High4-Low4") & stats.metric.eq("spreading")].iloc[0]
+    assert diag.spreading.iloc[0] == pytest.approx(row.avg_ret, abs=1e-9)

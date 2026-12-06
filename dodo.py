@@ -27,6 +27,7 @@ DOIT_CONFIG = {
         "part4",
         "regressions",
         "replication_tolerance",
+        "basis_diagnostic",
         "update",
         "extension",
     ],
@@ -321,6 +322,22 @@ def task_part4():
                        "table4_memberships.csv", "table5_memberships.csv"]]
                    + [PART4_DATA / f"{name}.parquet" for name in ["panel", "returns", "signals", "components"]],
         "clean": [],
+    }
+
+
+def task_basis_diagnostic():
+    """Diagnostic: which commodities drive basis's power for spreading returns."""
+    from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+
+    out = OUTPUT_DIR / "replication"
+    return {
+        "actions": ["python ./src/basis_spreading_diagnostic.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": ["src/basis_spreading_diagnostic.py", "src/extension_analysis.py",
+                     "src/part2_analysis.py", "src/part4_analysis.py", UNIVERSE_FILE,
+                     PANEL_FILE, RETURNS_FILE] + clean_futures_files(),
+        "targets": [out / "basis_spreading_diagnostic.csv", out / "basis_spreading_diagnostic.tex"],
+        "clean": True,
     }
 
 
