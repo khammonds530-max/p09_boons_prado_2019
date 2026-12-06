@@ -1,7 +1,7 @@
 """Tests for the shared futures dataset and the overview built on it.
 
 Unit tests use small hand-built frames and run in CI. The validation tests
-read the files written by ``doit futures_dataset`` and ``doit regressions``
+read the files written by ``doit futures_dataset`` and ``doit table2_table9``
 and skip, with a message saying what to run, when those files are missing.
 """
 
@@ -16,7 +16,7 @@ from build_futures_dataset import (
     signals_from_returns,
 )
 from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
-from regression_config import DATA_DIR as REG_DATA_DIR
+from table2_table9_config import DATA_DIR as T29_DATA_DIR
 
 # ---------------------------------------------------------------------------
 # Unit tests
@@ -86,7 +86,7 @@ def test_overview_stops_at_sample_end():
 HAVE_DATASET = all(path.exists() for path in [PANEL_FILE, RETURNS_FILE, SIGNALS_FILE])
 needs_dataset = pytest.mark.skipif(
     not HAVE_DATASET, reason="needs the futures dataset: run `doit futures_dataset`")
-CHARACTERISTICS = REG_DATA_DIR / "characteristics.parquet"
+CHARACTERISTICS = T29_DATA_DIR / "characteristics.parquet"
 
 
 @needs_dataset
@@ -101,7 +101,7 @@ def test_dataset_keys_are_unique_and_cover_21_commodities():
 
 
 @needs_dataset
-@pytest.mark.skipif(not CHARACTERISTICS.exists(), reason="run `doit regressions`")
+@pytest.mark.skipif(not CHARACTERISTICS.exists(), reason="run `doit table2_table9`")
 def test_dataset_signals_equal_regression_characteristics():
     """The dashboard's signals are the ones the regressions use.
 

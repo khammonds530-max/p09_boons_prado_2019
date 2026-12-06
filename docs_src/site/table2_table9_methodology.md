@@ -1,6 +1,6 @@
 # Tables 2 and 9 — Pooled regressions and factor spanning tests
 
-Owner: Manan Dedhia. Course **Table 2** is the pooled-regression table
+Course **Table 2** is the pooled-regression table
 (JF Table II; Table 3 in the 2017 manuscript). Course **Table 9** is
 *Basis-momentum factors versus benchmark commodity factors* in the
 [2017 author manuscript](https://conference.nber.org/confer/2016/CEMf16/Boons_Prado.pdf),
@@ -11,7 +11,7 @@ post-1986 alphas, which are the comparable targets for our 1986+ sample.
 
 ```bash
 python -m pip install -r requirements.txt
-doit regressions        # runs futures_pull, futures_clean and part4 first if needed
+doit table2_table9        # runs futures_pull, futures_clean and part4 first if needed
 python -m pytest -q src/test_table2_table9.py
 ```
 
@@ -23,14 +23,14 @@ WRDS access is required only for the first data pull (see
 | Step | Code reused | Added here |
 |---|---|---|
 | WRDS records | the shared clean Datastream futures (`_data/futures/clean`) | nothing; no second download |
-| Month-end panel and same-contract returns | Kayla's `build_futures_panel`, `build_monthly_returns` | nonpositive-price guard (same as Part 4) |
-| Basis, momentum, basis-momentum | Kayla's `calculate_basis`, `calculate_momentum`, `calculate_basis_momentum` | `M^T2`, `B^T2`, `Curv`, `dSlope` |
-| High4/Mid/Low4 portfolios | Doris's `sort_members`, `portfolio_mean` | the seven benchmark factors |
-| Sample window | `part4_config.SAMPLE_START/END` (1986-01 to 2014-02 holding months) | nothing |
+| Month-end panel and same-contract returns | the shared `build_futures_panel`, `build_monthly_returns` | nonpositive-price guard (same as Tables 4/5) |
+| Basis, momentum, basis-momentum | the shared `calculate_basis`, `calculate_momentum`, `calculate_basis_momentum` | `M^T2`, `B^T2`, `Curv`, `dSlope` |
+| High4/Mid/Low4 portfolios | the shared `sort_members`, `portfolio_mean` | the seven benchmark factors |
+| Sample window | `table4_table5_config.SAMPLE_START/END` (1986-01 to 2014-02 holding months) | nothing |
 
-`build_regression_data.py` adds three things on top of Kayla's signals:
+`table2_table9_data.py` adds three things on top of the shared signals:
 
-- **Second-nearby momentum:** `M^T2 = M - BM`. This is exact because Kayla's
+- **Second-nearby momentum:** `M^T2 = M - BM`. This is exact because the shared
   momentum and basis-momentum use the same 12 consecutive realized months.
 - **Second slope:** `B^T2 = F3/F2 - 1`.
 - **Curvature and change in slope** (Equations 6–7):
@@ -173,23 +173,23 @@ contract months for seasonal commodities than the exchange lists, which would
 change the measured second-nearby contract; we cannot test that without the CRB
 data.
 
-## Validation against Part 4 (`cross_checks.csv`)
+## Validation against Tables 4 and 5 (`cross_checks.csv`)
 
-Kayla's signals equal Doris's independently coded signals to machine
+The shared signals equal the independently coded Table 4/5 signals to machine
 precision on every jointly available observation. Basis-momentum availability
 differs in one commodity-month:
 
 - **Rough Rice 1987-11.** A second-nearby row is missing in 1986-11.
   `calculate_basis_momentum` shifts realized returns by row, not by calendar
-  month, so it bridges the gap and uses one stale return. Part 4 correctly
+  month, so it bridges the gap and uses one stale return. The Table 4/5 code correctly
   leaves this value missing.
 
 (Before the HU/RBOB splice, gasoline 2006-10 also differed, because the HU
 series ended there; the splice removed that case.)
 
 The only factor-month affected is holding month 1987-12. Every other month
-equals Doris's Table 5 High4 − Low4 series exactly. **To discuss with Kayla:**
-reindexing to a full calendar inside `calculate_basis_momentum`, as Part 4
+equals the Table 5 High4 − Low4 series exactly. **Possible change:**
+reindexing to a full calendar inside `calculate_basis_momentum`, as the Table 4/5 code
 does, would remove this case.
 
 ## Roll rule and robustness
@@ -201,7 +201,7 @@ to be after t+2. Crude oil, heating oil and gasoline expire the month before
 delivery; an earlier version filtered on delivery month only, which held their
 first nearby one contract too close to expiry in almost every month. The
 delivery-month condition is kept because Datastream gives a few contracts a last
-trading day after delivery (Gold Dec-2008, Silver Apr-2004). Part 4's roll check
+trading day after delivery (Gold Dec-2008, Silver Apr-2004). the Table 4/5 roll check
 accepts a roll on either the delivery or the expiry month.
 
 Under the old delivery-month rule the conclusions are the same:
@@ -220,7 +220,7 @@ We report the paper's stated rule rather than the one that matches better.
 
 ## Outputs
 
-All generated files are in `_output/regressions/` and ignored by Git:
+All generated files are in `_output/table2_table9/` and ignored by Git:
 
 - `table2`, `table2_panel_c`, `table9`, `table9_panel_a` and
   `table9_correlations`, each as CSV, LaTeX and HTML.
@@ -235,7 +235,7 @@ All generated files are in `_output/regressions/` and ignored by Git:
 
 The report section `reports/table2_table9_section.tex` inputs the LaTeX tables
 and cites every statistic through a macro in `results_macros.tex`, written by
-`src/regression_latex.py`. A test fails if the section uses a macro the code
+`src/table2_table9_latex.py`. A test fails if the section uses a macro the code
 does not generate.
 
 ## Tests
@@ -253,4 +253,4 @@ does not generate.
 - recovery of a planted alpha.
 
 One real-data test skips without the WRDS cache. CI runs this file in
-`.github/workflows/regressions-tests.yml`.
+`.github/workflows/table2-table9-tests.yml`.

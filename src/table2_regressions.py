@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from regression_config import RETURN_SCALE
+from table2_table9_config import RETURN_SCALE
 
 # (model label, regressors, time FE, commodity FE) -- the paper's columns (1)-(7).
 MODELS = [

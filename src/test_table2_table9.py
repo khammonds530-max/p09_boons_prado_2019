@@ -15,22 +15,28 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 
-from build_regression_data import (
+from run_table2_table9 import paper_targets, within_sample
+from table2_regressions import pooled_regression
+from table2_table9_config import (
+    CLEAN_DIR,
+    OUTPUT_DIR,
+    SAMPLE_END,
+    SAMPLE_START,
+    TABLE45_DATA_DIR,
+)
+from table2_table9_data import (
     build_characteristics,
     curvature_and_slope_change,
     next_month_returns,
     second_slope,
 )
-from commodity_factors import factor_returns
-from regression_config import CLEAN_DIR, OUTPUT_DIR, RAW_CACHE_DIR, SAMPLE_END, SAMPLE_START
-from regression_latex import num, pclause, pval, stars
-from run_table2_table9 import paper_targets, within_sample
-from table2_regressions import pooled_regression
+from table2_table9_latex import num, pclause, pval, stars
+from table9_factors import factor_returns
 from table9_spanning import grs_test, robust_wald_test, spanning_tests
 
 
 def synthetic_returns(n_commodities=10, n_months=40, seed=0):
-    """Kayla-schema returns frame: one row per commodity-month-rank with prices."""
+    """Shared-schema returns frame: one row per commodity-month-rank with prices."""
     rng = np.random.default_rng(seed)
     months = pd.period_range("2000-01", periods=n_months, freq="M")
     rows = []
@@ -234,16 +240,16 @@ def test_paper_targets_are_unique():
     assert not targets.duplicated(["table", "paper_sample", "key", "statistic"]).any()
 
 
-def test_real_data_kayla_signals_match_part4_when_cache_exists():
-    """On real WRDS data, Kayla's signals equal Part 4's except documented gap rows."""
-    if not (RAW_CACHE_DIR / "signals.parquet").exists() or not CLEAN_DIR.exists():
+def test_real_data_shared_signals_match_table4_table5():
+    """On real WRDS data, the shared signals equal the Table 4/5 except documented gap rows."""
+    if not (TABLE45_DATA_DIR / "signals.parquet").exists() or not CLEAN_DIR.exists():
         pytest.skip("WRDS cache not present (credentials required)")
-    from build_regression_data import load_futures_returns
+    from table2_table9_data import load_futures_returns
 
     mine = build_characteristics(load_futures_returns())
-    doris = pd.read_parquet(RAW_CACHE_DIR / "signals.parquet")
-    doris["month"] = pd.PeriodIndex(doris.month, freq="M")
-    merged = mine.merge(doris, on=["commodity", "month"], suffixes=("", "_part4"))
+    t45 = pd.read_parquet(TABLE45_DATA_DIR / "signals.parquet")
+    t45["month"] = pd.PeriodIndex(t45.month, freq="M")
+    merged = mine.merge(t45, on=["commodity", "month"], suffixes=("", "_t45"))
     # The gap-row allowance is for the evaluated months. The pull now starts in
     # 1973, and the two implementations treat a hole in the 12-month window
     # differently; pre-1985 months enter no exhibit.
@@ -269,17 +275,17 @@ def test_latex_number_formatting_is_mode_safe():
 def test_report_only_cites_macros_the_code_generates():
     """Every statistic in the LaTeX section must come from findings_macros, not by hand."""
     used = set(MACRO_USE.findall(SECTION.read_text()))
-    source = (Path(__file__).parent / "regression_latex.py").read_text()
+    source = (Path(__file__).parent / "table2_table9_latex.py").read_text()
     generated = set(re.findall(r'"((?:TabTwo|TabNine|Paper|Comp)[A-Za-z]+)":', source))
     assert used, "section cites no generated macros"
     assert used <= generated, f"undefined in code: {sorted(used - generated)}"
 
 
 def test_generated_macros_are_complete_when_outputs_exist():
-    """After doit regressions, every cited macro is defined and none is empty or NaN."""
+    """After doit table2_table9, every cited macro is defined and none is empty or NaN."""
     path = OUTPUT_DIR / "results_macros.tex"
     if not path.exists():
-        pytest.skip("run doit regressions to create results_macros.tex")
+        pytest.skip("run doit table2_table9 to create results_macros.tex")
     defined = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", path.read_text()))
     used = set(MACRO_USE.findall(SECTION.read_text()))
     assert used <= set(defined), f"missing: {sorted(used - set(defined))}"

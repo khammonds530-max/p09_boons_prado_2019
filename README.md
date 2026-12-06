@@ -65,7 +65,7 @@ Datastream series behind each one, including the rough rice, gasoline and
 lumber splices, are in `data_manual/datastream_series.csv`. See
 [data methods](docs_src/site/data_pull_methodology.md).
 
-## Part 2 — Table 1 and Figure 1
+## Table 1 and Figure 1 — portfolio sorts
 
 Replicates the basis, momentum and basis-momentum portfolio sorts using
 the shared monthly futures panel and returns. Commodities are sorted into
@@ -75,11 +75,11 @@ using a common eligible commodity universe at portfolio formation.
 From the repository root:
 
 ```bash
-doit part2
-python -m pytest -q src/test_part2_analysis.py
+doit table1_figure1
+python -m pytest -q src/test_table1_figure1.py
 ```
 
-Results are saved to `_output/part2/`, including:
+Results are saved to `_output/table1_figure1/`, including:
 
 - `table1.csv`, `table1.tex` and `table1.html`: portfolio statistics.
 - `table1_statistics.csv`: statistics across historical and extended periods.
@@ -95,54 +95,29 @@ across the three strategies within each panel.
 Tests verify portfolio construction and consistency with the Table 5
 nearby futures portfolios over jointly available observations.
 
-## Doris: Part 4 — Tables 4 and 5
-
-This branch adds the maturity tests (supplied IA.XI) and spot/roll decomposition
-(supplied IA.XV), based on Kayla's shared WRDS panel/return functions.
-Install `requirements.txt`, set up WRDS access as above, then run from the
-repository root:
-
-```bash
-doit part4
-python -m pytest -q src/test_part4.py
-```
-
-Results: `_output/part4/table4.html` and `table5.html` (also CSV/LaTeX/PNG),
-with generated findings in `_output/part4/results.md` and monthly audit trails.
-Inputs are the clean futures in ignored `_data/futures/`. No passwords or raw
-WRDS data are committed. The historical evaluation is 1986-01 through 2014-02, not a
-current-data update. Sample/source differences and overlap-convention
-sensitivity are explicit; exact matching to paper numbers is not claimed.
-
-See [Part 4 methods, setup and limitations](docs_src/site/part4_methodology.md)
-and `src/04_part4_analysis.ipynb.py` for the analysis tour. The final report
-includes `reports/part4_section.tex`.
-Local test and fresh-clone evidence is recorded in
-[Part 4 verification](docs_src/site/part4_verification.md).
-
-## Manan: Tables 2 and 9
+## Tables 2 and 9 — pooled regressions and factor spanning tests
 
 This adds the pooled predictive regressions (course Table 2 = JF Table II) and the
 basis-momentum factor spanning tests (course Table 9 = 2017 manuscript Table 9 = JF
-Table III Panel B). It reuses the shared Datastream futures data, Kayla's panel/return/signal
-functions, and Doris's High4/Low4 portfolio rules. From the repository root:
+Table III Panel B). It reuses the shared Datastream futures data, the shared panel, return and signal
+functions, and the shared High4/Low4 portfolio rules. From the repository root:
 
 ```bash
-doit regressions
+doit table2_table9
 python -m pytest -q src/test_table2_table9.py
 ```
 
-Results are written to `_output/regressions/`: `table2`, `table2_panel_c`, `table9` and
+Results are written to `_output/table2_table9/`: `table2`, `table2_panel_c`, `table9` and
 `table9_panel_a` (as CSV, report-ready LaTeX and HTML), plus `results.md`, `paper_comparison.csv` and
 `cross_checks.csv`. On 1986-01 to 2014-02 holding months, the basis-momentum coefficients
 and spanning alphas are close to the paper's post-1986 estimates. Differences are reported,
-not tuned away. See [Tables 2 and 9 methods](docs_src/site/regressions_methodology.md).
+not tuned away. See [Tables 2 and 9 methods](docs_src/site/table2_table9_methodology.md).
 
 The report section is [reports/table2_table9_section.tex](reports/table2_table9_section.tex),
 included in the final report; all of its numbers are generated macros, so rerunning
-`doit regressions` updates the text.
+`doit table2_table9` updates the text.
 
-**Setup.** `doit regressions` depends on `futures_clean`, so a first run needs WRDS
+**Setup.** `doit table2_table9` depends on `futures_clean`, so a first run needs WRDS
 access; later runs reuse the local cache. Run `doit` inside the project
 environment: the task calls `python`, and a different interpreter on your `PATH` will fail.
 
@@ -177,8 +152,33 @@ trading day are after month t+2, as in the paper (Section 2.1). Crude oil, heati
 gasoline expire the month before delivery, so filtering on delivery month alone held them one
 contract too close to expiry; the old rule is kept as a robustness note in the methodology page.
 
-**Open upstream item (Kayla's code, unchanged here):** `calculate_basis_momentum` can bridge a one-month
-gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
+**Open item:** `calculate_basis_momentum` can bridge a one-month
+gap (Rough Rice, 1987-11, recorded in `_output/table2_table9/cross_checks.csv`).
+
+## Tables 4 and 5 — maturity effects and spot/roll decomposition
+
+This section covers the maturity tests (supplied IA.XI) and spot/roll decomposition
+(supplied IA.XV), based on the shared WRDS panel and return functions.
+Install `requirements.txt`, set up WRDS access as above, then run from the
+repository root:
+
+```bash
+doit table4_table5
+python -m pytest -q src/test_table4_table5.py
+```
+
+Results: `_output/table4_table5/table4.html` and `table5.html` (also CSV/LaTeX/PNG),
+with generated findings in `_output/table4_table5/results.md` and monthly audit trails.
+Inputs are the clean futures in ignored `_data/futures/`. No passwords or raw
+WRDS data are committed. The historical evaluation is 1986-01 through 2014-02, not a
+current-data update. Sample/source differences and overlap-convention
+sensitivity are explicit; exact matching to paper numbers is not claimed.
+
+See [Tables 4/5 methods, setup and limitations](docs_src/site/table4_table5_methodology.md)
+and `src/table4_table5_tour.ipynb.py` for the analysis tour. The final report
+includes `reports/table4_table5_section.tex`.
+Local test and fresh-clone evidence is recorded in
+[Tables 4/5 verification](docs_src/site/table4_table5_verification.md).
 
 ## Replication against the paper
 
@@ -204,7 +204,7 @@ their reasons, not loosened. The effect comes from five markets with seasonal
 curves together (`doit basis_diagnostic`, a diagnostic only: all reported results
 use the 21 commodities), and Szymanowska et al. (2014), whose data the paper says
 it largely shares, also find that basis predicts spreading returns. Details:
-[Tables 2 and 9 methods](docs_src/site/regressions_methodology.md). The rule was set on 2026-12-06, after the results
+[Tables 2 and 9 methods](docs_src/site/table2_table9_methodology.md). The rule was set on 2026-12-06, after the results
 were known; it is the conventional 95% band applied to every statistic alike.
 
 ## Update: after the paper's sample and after publication

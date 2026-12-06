@@ -9,7 +9,7 @@ outside it are listed in KNOWN_DIFFERENCES with the reason, marked as expected
 failures (strict, so a cell that starts passing is reported), never loosened.
 
 The unit tests of the rule run in CI; the comparisons need the outputs of
-``doit part2 part4 regressions`` and skip when they are missing.
+``doit table1_figure1 table4_table5 table2_table9`` and skip when they are missing.
 """
 
 import numpy as np
@@ -82,9 +82,9 @@ def test_full_sample_values_compare_signs_only():
 
 def comparisons():
     """Every comparison, or nothing if the replication outputs are missing."""
-    needed = [rt.OUTPUT_DIR / "part2" / "table1_statistics.csv",
-              rt.OUTPUT_DIR / "regressions" / "paper_comparison.csv",
-              rt.OUTPUT_DIR / "part4" / "paper_comparison.csv"]
+    needed = [rt.OUTPUT_DIR / "table1_figure1" / "table1_statistics.csv",
+              rt.OUTPUT_DIR / "table2_table9" / "paper_comparison.csv",
+              rt.OUTPUT_DIR / "table4_table5" / "paper_comparison.csv"]
     if not all(path.exists() for path in needed):
         return []
     return list(rt.build_comparison().itertuples(index=False))
@@ -97,7 +97,7 @@ def case_id(row):
     return f"T{row.table}:{row.item}"
 
 
-@pytest.mark.skipif(not CASES, reason="Run `doit part2 part4 regressions` first")
+@pytest.mark.skipif(not CASES, reason="Run `doit table1_figure1 table4_table5 table2_table9` first")
 def test_table1_has_all_twelve_post1986_targets():
     table1 = [row for row in CASES if row.table == "1"]
     assert len(table1) == 12
@@ -111,7 +111,7 @@ def test_table1_has_all_twelve_post1986_targets():
                                           strict=True))
      if (row.table, row.item) in KNOWN_DIFFERENCES else pytest.param(row, id=case_id(row))
      for row in CASES] or [pytest.param(None, marks=pytest.mark.skip(
-         reason="Run `doit part2 part4 regressions` first"))],
+         reason="Run `doit table1_figure1 table4_table5 table2_table9` first"))],
 )
 def test_replicated_value_matches_the_paper(row):
     """Tolerance (set 2026-12-06): see replication_tolerance.py."""
@@ -125,9 +125,9 @@ def test_replicated_value_matches_the_paper(row):
 def test_basis_diagnostic_keeps_the_reported_sample_first():
     """The diagnostic's first row is the reported (all-21) Table 1 basis result."""
     path = rt.REPLICATION_DIR / "basis_spreading_diagnostic.csv"
-    table1 = rt.OUTPUT_DIR / "part2" / "table1_statistics.csv"
+    table1 = rt.OUTPUT_DIR / "table1_figure1" / "table1_statistics.csv"
     if not (path.exists() and table1.exists()):
-        pytest.skip("Run `doit basis_diagnostic part2` first")
+        pytest.skip("Run `doit basis_diagnostic table1_figure1` first")
     diag = pd.read_csv(path)
     assert diag.removed.fillna("").iloc[0] == ""
     stats = pd.read_csv(table1)

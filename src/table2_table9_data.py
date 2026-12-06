@@ -1,6 +1,6 @@
 """Build the commodity-month characteristic panel used by Tables 2 and 9.
 
-Everything upstream is Kayla's code:
+Everything upstream is the shared pipeline:
 
 * ``build_futures_panel``      -> month-end four-nearby panel (delivery and expiry after t+2)
 * ``build_monthly_returns``    -> same-contract returns, labelled by formation month
@@ -11,7 +11,7 @@ Everything upstream is Kayla's code:
 Inputs are the clean Datastream contract-month files written by
 ``clean_datastream_futures.py`` (one per commodity, spliced across series), so
 no data is downloaded twice. This module only adds what
-the paper's Table 2 needs on top of Kayla's signals:
+the paper's Table 2 needs on top of the shared signals:
 
 * second-nearby momentum, M^T2_t = M_t - BM_t (exact, since both use the same
   12 consecutive realized months);
@@ -29,9 +29,9 @@ from build_futures_signals import (
     calculate_basis_momentum,
     calculate_momentum,
 )
-
 from datastream_config import RETURNS_FILE
-from regression_config import DATA_DIR
+from table2_table9_config import DATA_DIR
+
 
 def load_futures_returns(path=RETURNS_FILE):
     """Load the shared monthly futures returns dataset."""
@@ -96,7 +96,7 @@ def next_month_returns(returns):
 
 
 def build_characteristics(returns):
-    """Merge Kayla's signals with the Table 2 additions and next-month returns."""
+    """Merge the shared signals with the Table 2 additions and next-month returns."""
     basis = calculate_basis(returns)
     momentum = calculate_momentum(returns)
     basis_momentum = calculate_basis_momentum(returns)
@@ -121,9 +121,9 @@ def build_characteristics(returns):
 
 
 def save(characteristics, returns, data_dir=DATA_DIR):
-    """Write parquet with periods stored as YYYY-MM strings (Part 4 convention)."""
+    """Write parquet with periods stored as YYYY-MM strings (Tables 4/5 convention)."""
     data_dir.mkdir(parents=True, exist_ok=True)
-    for name, frame in [("characteristics", characteristics), ("kayla_returns", returns)]:
+    for name, frame in [("characteristics", characteristics), ("panel_returns", returns)]:
         frame = frame.copy()
         for column in frame:
             if isinstance(frame[column].dtype, pd.PeriodDtype):

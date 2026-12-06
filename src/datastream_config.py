@@ -24,7 +24,7 @@ Layout under ``DATA_DIR/futures``:
   commodities (``combine_futures_sources.py``); ``sources.csv`` records the
   switch month of each commodity.
 - ``futures_monthly_panel.parquet``, ``futures_monthly_returns.parquet``,
-  ``futures_signals.parquet``: Kayla's four-nearby panel, same-contract
+  ``futures_signals.parquet``: the four-nearby panel, same-contract
   returns and signals for every commodity and month of the clean data, built
   by ``build_futures_dataset.py`` (read by the dashboard and the overview).
 """
@@ -54,7 +54,7 @@ RETURNS_FILE = FUTURES_DIR / "futures_monthly_returns.parquet"
 SIGNALS_FILE = FUTURES_DIR / "futures_signals.parquet"
 
 SERIES_FILE = MANUAL_DATA_DIR / "datastream_series.csv"
-UNIVERSE_FILE = MANUAL_DATA_DIR / "part4_commodities.csv"
+UNIVERSE_FILE = MANUAL_DATA_DIR / "commodity_universe.csv"
 
 
 def load_series_map(path=SERIES_FILE):

@@ -5,22 +5,18 @@ basis, and momentum, and evaluate their performance
 in historical and post-publication samples.
 """
 
-from datastream_config import PANEL_FILE, RETURNS_FILE
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 
-from part4_analysis import (
-    maturity_signals,
-    sort_members,
-    portfolio_mean,
-    summarize,
-)
+from datastream_config import PANEL_FILE, RETURNS_FILE
+from portfolio_sorts import portfolio_mean, sort_members, summarize
+from table4_table5 import maturity_signals
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT_DIR = ROOT / "_output" / "part2"
+OUTPUT_DIR = ROOT / "_output" / "table1_figure1"
 
 SIGNALS = ["bm12", "basis", "momentum"]
 

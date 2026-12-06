@@ -2,7 +2,7 @@
 
 The rubric requires every statistic in the report to come from code. The
 replication sections already read macros written by their own pipelines
-(``_output/regressions/results_macros.tex``, ``_output/part4/results_macros.tex``,
+(``_output/table2_table9/results_macros.tex``, ``_output/table4_table5/results_macros.tex``,
 ``_output/update/update_macros.tex``). This script writes the rest from the
 generated CSV outputs:
 
@@ -125,7 +125,7 @@ def positions_table(positions):
 
 
 def stat_row(stats, period, signal, portfolio, metric):
-    """One row of Part 2's Table 1 statistics."""
+    """One row of Table 1's Table 1 statistics."""
     return stats.loc[stats.period.eq(period) & stats.signal.eq(signal)
                      & stats.portfolio.eq(portfolio) & stats.metric.eq(metric)].iloc[0]
 
@@ -219,7 +219,7 @@ def load_outputs():
         "validation": pd.read_csv(OUTPUT_DIR / "validation" / "databento_validation.csv"),
         "tolerance": pd.read_csv(OUTPUT_DIR / "replication" / "tolerance_table.csv"),
         "diagnostic": pd.read_csv(OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.csv"),
-        "table1": pd.read_csv(OUTPUT_DIR / "part2" / "table1_statistics.csv"),
+        "table1": pd.read_csv(OUTPUT_DIR / "table1_figure1" / "table1_statistics.csv"),
         "targets": pd.read_csv(TABLE1_TARGETS),
         "costs": pd.read_csv(ext / "costs_net_returns.csv"),
         "episode": pd.read_csv(ext / "case_study_drawdown.csv"),

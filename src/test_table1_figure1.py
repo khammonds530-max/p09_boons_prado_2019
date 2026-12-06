@@ -4,8 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import part2_analysis
-from part2_analysis import portfolio_series, OUTPUT_DIR
+import table1_figure1
+from table1_figure1 import OUTPUT_DIR, portfolio_series
 
 
 def test_portfolio_sorting(monkeypatch):
@@ -22,7 +22,7 @@ def test_portfolio_sorting(monkeypatch):
     })
 
     monkeypatch.setattr(
-        part2_analysis,
+        table1_figure1,
         "signals_and_outcomes",
         lambda returns, panel: combined.copy(),
     )
@@ -52,34 +52,34 @@ def test_portfolio_sorting(monkeypatch):
 def test_table1_table5_consistency():
     """Compare nearby returns on identical valid holding months."""
 
-    part2_file = OUTPUT_DIR / "monthly_portfolio_returns.csv"
-    part4_file = OUTPUT_DIR.parent / "part4" / "table5_monthly.csv"
+    table1_file = OUTPUT_DIR / "monthly_portfolio_returns.csv"
+    t45_file = OUTPUT_DIR.parent / "table4_table5" / "table5_monthly.csv"
 
-    if not part2_file.exists() or not part4_file.exists():
+    if not table1_file.exists() or not t45_file.exists():
         pytest.skip("Run the replication pipeline first.")
 
-    p2 = pd.read_csv(part2_file)
-    p4 = pd.read_csv(part4_file)
+    t1 = pd.read_csv(table1_file)
+    t45 = pd.read_csv(t45_file)
 
     keys = ["holding_month", "signal", "portfolio"]
 
-    p2 = p2.loc[
-        (p2["metric"] == "nearby")
-        & p2["holding_month"].between("1986-01", "2014-02"),
+    t1 = t1.loc[
+        (t1["metric"] == "nearby")
+        & t1["holding_month"].between("1986-01", "2014-02"),
         keys + ["value"],
     ]
 
-    p4 = p4.loc[
-        (p4["metric"] == "futures")
-        & p4["holding_month"].between("1986-01", "2014-02"),
+    t45 = t45.loc[
+        (t45["metric"] == "futures")
+        & t45["holding_month"].between("1986-01", "2014-02"),
         keys + ["value"],
     ]
 
-    matched = p4.merge(
-        p2,
+    matched = t45.merge(
+        t1,
         on=keys,
         how="left",
-        suffixes=("_part4", "_part2"),
+        suffixes=("_t45", "_table1"),
         indicator=True,
         validate="one_to_one",
     )
@@ -89,14 +89,14 @@ def test_table1_table5_consistency():
 
     # Table 5 requires complete decomposition components.
     # Compare only months where Table 5 reports valid returns.
-    valid = matched.dropna(subset=["value_part4"])
+    valid = matched.dropna(subset=["value_t45"])
 
     assert not valid.empty
-    assert valid["value_part2"].notna().all()
+    assert valid["value_table1"].notna().all()
 
     np.testing.assert_allclose(
-        valid["value_part2"],
-        valid["value_part4"],
+        valid["value_table1"],
+        valid["value_t45"],
         atol=1e-12,
         rtol=0,
     )

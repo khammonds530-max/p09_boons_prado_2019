@@ -1,6 +1,6 @@
 """The update: did the Table 1 sorts survive the paper's sample and its publication?
 
-Reads the monthly portfolio returns of the Table 1 sorts (``part2_analysis``,
+Reads the monthly portfolio returns of the Table 1 sorts (``table1_figure1``,
 data through ``END_DATE``) and compares the High4-minus-Low4 portfolios of
 basis-momentum, basis and momentum across four windows: the paper's post-1986
 sample (1986-02 to 2014-02), everything after it, the five years before
@@ -24,11 +24,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from part4_analysis import summarize
+from portfolio_sorts import summarize
 from settings import END_DATE, config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
-PART2_RETURNS = OUTPUT_DIR / "part2" / "monthly_portfolio_returns.csv"
+TABLE1_RETURNS = OUTPUT_DIR / "table1_figure1" / "monthly_portfolio_returns.csv"
 UPDATE_DIR = OUTPUT_DIR / "update"
 
 PAPER_SAMPLE_END = "2014-02"
@@ -173,7 +173,7 @@ def macros(table, text):
 def main():
     """Write the update table, extended figure, conclusion and macros."""
     UPDATE_DIR.mkdir(parents=True, exist_ok=True)
-    monthly = pd.read_csv(PART2_RETURNS, dtype={"month": str, "holding_month": str})
+    monthly = pd.read_csv(TABLE1_RETURNS, dtype={"month": str, "holding_month": str})
     rows = long_short(monthly)
     table = window_table(rows)
     text = conclusion(table)

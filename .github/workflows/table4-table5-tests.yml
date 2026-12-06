@@ -1,4 +1,4 @@
-name: Part 4 economic correctness
+name: Tables 4/5 economic correctness
 on: [push, pull_request]
 jobs:
   test:
@@ -9,4 +9,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'numpy>=1.26,<3' 'pandas>=2.2,<3' pyarrow pytest python-decouple
-      - run: python -m pytest -q src/test_part4.py
+      - run: python -m pytest -q src/test_table4_table5.py

@@ -28,10 +28,10 @@ st.set_page_config(
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import extension_analysis as ext
+from analysis_config import N_EXTREME
 from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
-from part2_analysis import signals_and_outcomes
-from part4_config import N_EXTREME
 from settings import END_DATE, config
+from table1_figure1 import signals_and_outcomes
 
 # Reference palette (categorical slots 1-2), used by every chart that has legs.
 EXT_COLORS = {"nearby": "#2a78d6", "spreading": "#eb6834"}
@@ -513,7 +513,7 @@ def load_extension():
 
 @st.cache_data
 def load_combined():
-    """Formation-month signals and next-month outcomes (Part 2's input)."""
+    """Formation-month signals and next-month outcomes (Table 1's input)."""
     return signals_and_outcomes(pd.read_parquet(RETURNS_FILE), pd.read_parquet(PANEL_FILE))
 
 

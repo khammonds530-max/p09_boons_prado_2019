@@ -12,9 +12,9 @@
 # ---
 
 # %% [markdown]
-# # Curve maturity and spot/roll decomposition — Doris, Part 4
+# # Curve maturity and spot/roll decomposition — Tables 4 and 5
 #
-# Run `doit part4` first. Tables 4 and 5 correspond to the supplied
+# Run `doit table4_table5` first. Tables 4 and 5 correspond to the supplied
 # IA.XI and IA.XV screenshots. This notebook presents WRDS results, not
 # simulated prices or the authors' original CRB/FII observations.
 
@@ -27,9 +27,9 @@ from IPython.display import Markdown, display
 ROOT = next(
     p
     for p in [Path.cwd(), *Path.cwd().parents]
-    if (p / "data_manual/part4_commodities.csv").exists()
+    if (p / "data_manual/commodity_universe.csv").exists()
 )
-OUT = ROOT / "_output/part4"
+OUT = ROOT / "_output/table4_table5"
 
 # %% [markdown]
 # ## Table 4: maturity-specific relative strength

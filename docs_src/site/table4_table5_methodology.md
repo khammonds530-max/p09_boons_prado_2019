@@ -1,6 +1,6 @@
-# Part 4 — Curve maturity and spot/roll decomposition
+# Tables 4 and 5 — Curve maturity and spot/roll decomposition
 
-Owner: Doris Ding. Course Table 4 corresponds to the supplied Table IA.XI;
+Course Table 4 corresponds to the supplied Table IA.XI;
 course Table 5 corresponds to Table IA.XV. The supplied screenshots are the
 numerical target; table numbers differ across paper versions. The same targets
 also appear as Tables 4 and 5 in the
@@ -15,8 +15,8 @@ passwords or any `.env` file.
 
 ```bash
 python -m pip install -r requirements.txt
-doit part4
-python -m pytest -q src/test_part4.py
+doit table4_table5
+python -m pytest -q src/test_table4_table5.py
 ```
 
 Equivalent individual steps:
@@ -24,9 +24,9 @@ Equivalent individual steps:
 ```bash
 python src/pull_datastream_futures.py
 python src/clean_datastream_futures.py
-python src/run_part4.py
-jupytext --to notebook --output _output/04_part4_analysis.ipynb src/04_part4_analysis.ipynb.py
-jupyter nbconvert --execute --to notebook --inplace _output/04_part4_analysis.ipynb
+python src/run_table4_table5.py
+jupytext --to notebook --output _output/table4_table5_tour.ipynb src/table4_table5_tour.ipynb.py
+jupyter nbconvert --execute --to notebook --inplace _output/table4_table5_tour.ipynb
 ```
 
 The historical replication evaluates holding months 1986-01 through
@@ -36,13 +36,13 @@ signals have their twelve months of history before January 1986 and the same
 data serve the update. Some commodities start later, so the panel is
 unbalanced.
 
-## Data and what is reused from Kayla
+## Data and what is reused from the shared pipeline
 
 The pull, the series map (composite series, and the rice, gasoline and lumber
 splices) and the cleaning rules are documented in
-[data methods](data_pull_methodology.md). The clean files keep Kayla's schema:
+[data methods](data_pull_methodology.md). The clean files keep the shared schema:
 one row per contract and month with the contract's last settlement in that
-month, which is lossless for her month-end panel and same-contract returns.
+month, which is lossless for the month-end panel and same-contract returns.
 
 The runner directly calls her `build_futures_panel`, `build_monthly_returns`
 and `calculate_basis` functions. Her panel is post-roll: both the delivery month
@@ -141,7 +141,7 @@ reviewed before merging into the team's main results.
 
 ## Outputs and report handoff
 
-All generated files are under `_output/part4/` and ignored by Git:
+All generated files are under `_output/table4_table5/` and ignored by Git:
 
 - `table4` / `table5`: CSV, LaTeX, HTML and PNG previews.
 - `table*_monthly.csv`: monthly returns, formation and holding months.
@@ -155,15 +155,15 @@ All generated files are under `_output/part4/` and ignored by Git:
 
 WRDS data, hashes and download dates are documented locally in
 `_data/futures/source_manifest.json`. Restricted raw records are not registered
-for public download. `reports/part4_section.tex` can be included in the team's
-main report after `doit part4`. ChartBook registration covers only generated
+for public download. `reports/table4_table5_section.tex` can be included in the team's
+main report after `doit table4_table5`. ChartBook registration covers only generated
 aggregate statistics and the analysis-tour notebook; no site is published here.
 
 ## Verification scope
 
-`src/test_part4.py` tests calendar alignment, same-contract returns, roll-event
+`src/test_table4_table5.py` tests calendar alignment, same-contract returns, roll-event
 pricing, multiplicative identities, sorting, missing outcomes and units.
 Synthetic fixtures are labelled and used only for tests, never as empirical
 tables. One local-data identity check skips without a WRDS cache. GitHub
-Actions runs the credential-free Part 4 tests on pushes and pull requests;
+Actions runs the credential-free Tables 4/5 tests on pushes and pull requests;
 this does not claim to validate the other members' future analyses.

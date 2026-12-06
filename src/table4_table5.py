@@ -1,7 +1,7 @@
 """Pure, auditable calculations for Tables 4 / IA.XI and 5 / IA.XV.
 
 All rows are labelled by formation month: monthly_return at t is the
-same-contract return t -> t+1, following Kayla's interface. Sorts use information
+same-contract return t -> t+1, as in the shared futures dataset. Sorts use information
 at t only. A missing selected asset's outcome invalidates the portfolio-month;
 we never replace it with the next best asset after observing outcomes.
 """
@@ -9,7 +9,8 @@ we never replace it with the next best asset after observing outcomes.
 import numpy as np
 import pandas as pd
 
-from part4_config import IDENTITY_ATOL, N_EXTREME, OVERLAP_MODE
+from portfolio_sorts import portfolio_mean, sort_members
+from table4_table5_config import IDENTITY_ATOL, OVERLAP_MODE
 
 
 def maturity_signals(returns):
@@ -40,7 +41,7 @@ def maturity_signals(returns):
 def decomposition(raw, panel, returns):
     """Trace the previously held first contract to the current roll-date price.
 
-    Kayla's panel is post-roll (delivery and expiry both after t+2). The OLD
+    The shared panel is post-roll (delivery and expiry both after t+2). The OLD
     contract is last month's selected first contract, not today's post-roll
     second contract. Verify that it left the panel because its delivery or
     expiry month is t+2 (energy contracts expire the month before delivery),
@@ -127,18 +128,6 @@ def decomposition(raw, panel, returns):
     ]
 
 
-def sort_members(frame, signal, n=N_EXTREME):
-    """Select fixed extremes using signal only; commodity names break ties."""
-    eligible = frame.loc[np.isfinite(frame[signal])].sort_values([signal, "commodity"])
-    if len(eligible) < 2 * n:
-        return None
-    return {
-        "Low4": eligible.head(n).commodity.tolist(),
-        "Mid": eligible.iloc[n:-n].commodity.tolist(),
-        "High4": eligible.tail(n).commodity.tolist(),
-    }
-
-
 def overlap_count(reference, alternative, mode="same_side"):
     """Count same-side agreement or unsigned overlap among the eight extremes."""
     if mode == "same_side":
@@ -152,14 +141,6 @@ def overlap_count(reference, alternative, mode="same_side"):
             & set(alternative["High4"] + alternative["Low4"])
         )
     raise ValueError(f"Unknown overlap convention: {mode}")
-
-
-def portfolio_mean(values, members):
-    """Return missing if ANY preselected member has a missing outcome."""
-    if not members:
-        return np.nan
-    selected = values.reindex(members)
-    return selected.mean() if np.isfinite(selected).all() else np.nan
 
 
 def table4_series(signals, returns):
@@ -303,54 +284,3 @@ def table5_series(signals, components):
     return pd.DataFrame(records), pd.DataFrame(memberships)
 
 
-def summary_stats(series):
-    """Annual arithmetic mean (%), iid t, annual Sharpe and HAC(1) sensitivity."""
-    x = np.asarray(series.dropna(), dtype=float)
-    n = len(x)
-    if n < 2:
-        return {
-            "n_months": n,
-            "avg_ret": np.nan,
-            "t_stat": np.nan,
-            "sharpe": np.nan,
-            "t_hac1": np.nan,
-        }
-    mean, std = x.mean(), x.std(ddof=1)
-    iid_se = std / np.sqrt(n)
-    return {
-        "n_months": n,
-        "avg_ret": 1200 * mean,
-        "t_stat": mean / iid_se if iid_se else np.nan,
-        "sharpe": np.sqrt(12) * mean / std if std else np.nan,
-    }
-
-
-def summarize(frame, keys):
-    """Preserve calendar spacing for HAC(1), including conditional sample gaps."""
-    rows = []
-    for key, group in frame.groupby(keys, sort=False):
-        key = key if isinstance(key, tuple) else (key,)
-        stats = summary_stats(group.value)
-        valid = group.dropna(subset=["value"]).copy()
-        x = valid.value.to_numpy()
-        if len(x) >= 2:
-            errors = x - x.mean()
-            month = pd.PeriodIndex(valid.month, freq="M").asi8
-            order = np.argsort(month)
-            month, errors = month[order], errors[order]
-            lag_products = (errors[1:] * errors[:-1])[np.diff(month) == 1].sum()
-            variance = (
-                (np.dot(errors, errors) + lag_products)
-                / len(x) ** 2
-                * len(x)
-                / (len(x) - 1)
-            )
-            stats["t_hac1"] = x.mean() / np.sqrt(variance) if variance > 0 else np.nan
-        else:
-            stats["t_hac1"] = np.nan
-        stats.update(
-            first_holding_month=valid.holding_month.min() if len(valid) else None,
-            last_holding_month=valid.holding_month.max() if len(valid) else None,
-        )
-        rows.append(dict(zip(keys, key), **stats))
-    return pd.DataFrame(rows)

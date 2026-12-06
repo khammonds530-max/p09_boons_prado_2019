@@ -18,8 +18,8 @@ import pandas as pd
 
 import extension_analysis as ext
 from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
-from part2_analysis import signals_and_outcomes
 from settings import config
+from table1_figure1 import signals_and_outcomes
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR")) / "replication"
 PAPER_SAMPLE = ("1986-02", "2014-02")

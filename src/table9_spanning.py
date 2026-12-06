@@ -18,7 +18,7 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
-from regression_config import NW_LAGS
+from table2_table9_config import NW_LAGS
 
 MODELS = {
     "Szymanowska et al. (2014)": ["basis_nb", "basis_spr_high4", "basis_spr_low4"],

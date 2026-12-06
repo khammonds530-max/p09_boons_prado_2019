@@ -1,6 +1,6 @@
 """Build the futures panel, returns and signals for every commodity and month.
 
-Runs Kayla's builders on the clean Datastream files of
+Runs the shared panel, return and signal builders on the clean Datastream files of
 ``clean_datastream_futures.py``:
 
 * ``build_futures_panel``      -> month-end four-nearby panel (contracts that
@@ -14,7 +14,7 @@ The files cover everything the clean data cover, through ``END_DATE`` of
 ``settings.py``; the replication exhibits restrict themselves to the paper's
 sample. They are written to ``DATA_DIR/futures`` (see ``datastream_config``)
 and read by the dashboard, the commodity overview and the coverage plot.
-``build_regression_data.py`` uses ``panel_and_returns`` from here, so the
+``table2_table9_data.py`` uses ``panel_and_returns`` from here, so the
 regressions and these files apply the same rules.
 """
 
@@ -41,10 +41,10 @@ SIGNAL_COLUMNS = ["basis", "momentum", "basis_momentum"]
 
 
 def panel_and_returns(raw, commodity, ticker):
-    """Kayla's panel and same-contract returns for one commodity's clean file.
+    """The shared panel and same-contract returns for one commodity's clean file.
 
     A return whose start or end price is not positive is set to missing: a
-    simple return is not defined there (Part 4 applies the same rule).
+    simple return is not defined there (Tables 4/5 applies the same rule).
     """
     panel = build_futures_panel(raw)
     panel["commodity"], panel["ticker"] = commodity, ticker

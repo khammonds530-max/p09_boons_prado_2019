@@ -6,17 +6,15 @@ import pytest
 
 from build_futures_panel import build_futures_panel
 from build_futures_returns import build_monthly_returns
-from part4_analysis import (
+from portfolio_sorts import portfolio_mean, sort_members, summary_stats
+from run_table4_table5 import within_sample
+from table4_table5 import (
     decomposition,
     maturity_signals,
     overlap_count,
-    portfolio_mean,
-    sort_members,
-    summary_stats,
     table4_series,
     table5_series,
 )
-from run_part4 import within_sample
 
 
 def history():
@@ -162,7 +160,7 @@ def test_return_follows_contract_not_next_month_rank():
     assert result.iloc[0].monthly_return == pytest.approx(0.10)
 
 
-def test_kayla_t_plus_two_selection():
+def test_t_plus_two_selection():
     raw = pd.DataFrame(
         {
             "futcode": ["MAR", "APR", "MAY", "JUN", "JUL"],
@@ -325,7 +323,7 @@ def test_missing_selected_member_does_not_reweight_remaining_assets():
 
 def test_local_real_data_identities_when_cache_exists():
     """Real-data validation skips clean CI; synthetic economic tests always run."""
-    from part4_config import DATA_DIR
+    from table4_table5_config import DATA_DIR
 
     path = DATA_DIR / "components.parquet"
     if not path.exists():

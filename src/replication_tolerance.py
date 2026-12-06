@@ -140,10 +140,10 @@ def table4_table5_comparison(comparison):
 def build_comparison(output_dir=OUTPUT_DIR, table1_targets=TABLE1_TARGETS):
     """Every comparison with the paper, judged under the stated tolerance."""
     frames = [
-        table1_comparison(pd.read_csv(output_dir / "part2" / "table1_statistics.csv"),
+        table1_comparison(pd.read_csv(output_dir / "table1_figure1" / "table1_statistics.csv"),
                           pd.read_csv(table1_targets)),
-        table2_table9_comparison(pd.read_csv(output_dir / "regressions" / "paper_comparison.csv")),
-        table4_table5_comparison(pd.read_csv(output_dir / "part4" / "paper_comparison.csv")),
+        table2_table9_comparison(pd.read_csv(output_dir / "table2_table9" / "paper_comparison.csv")),
+        table4_table5_comparison(pd.read_csv(output_dir / "table4_table5" / "paper_comparison.csv")),
     ]
     return judge(pd.concat(frames, ignore_index=True))
 

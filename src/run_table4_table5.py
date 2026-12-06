@@ -1,4 +1,4 @@
-"""Build Doris's real-data replication tables from cached WRDS observations."""
+"""Build the Table 4 and Table 5 replication tables from cached WRDS observations."""
 
 import hashlib
 import json
@@ -14,14 +14,14 @@ from datastream_config import (
     RETURNS_FILE,
     clean_path,
 )
-from part4_analysis import (
+from portfolio_sorts import summarize
+from table4_table5 import (
     decomposition,
     maturity_signals,
-    summarize,
     table4_series,
     table5_series,
 )
-from part4_config import (
+from table4_table5_config import (
     DATA_DIR,
     OUTPUT_DIR,
     OVERLAP_MODE,
@@ -355,7 +355,7 @@ def main():
     ts5, members5 = table5_series(signals, comp)
     if ts4.empty or ts5.empty:
         raise RuntimeError(
-            "Insufficient signal histories/universe to form Part 4 portfolios."
+            "Insufficient signal histories/universe to form Tables 4/5 portfolios."
         )
     ts4, ts5 = within_sample(ts4), within_sample(ts5)
     for members in [members4, members5]:
@@ -410,16 +410,16 @@ def main():
                 (UNIVERSE_FILE.parents[1] / name).read_bytes()
             ).hexdigest()
             for name in [
-                "src/part4_analysis.py",
-                "src/run_part4.py",
-                "src/part4_config.py",
+                "src/table4_table5.py",
+                "src/run_table4_table5.py",
+                "src/table4_table5_config.py",
                 "src/build_futures_panel.py",
                 "src/build_futures_returns.py",
                 "src/build_futures_signals.py",
                 "src/pull_datastream_futures.py",
                 "src/clean_datastream_futures.py",
                 "data_manual/datastream_series.csv",
-                "data_manual/part4_commodities.csv",
+                "data_manual/commodity_universe.csv",
             ]
         },
     }
@@ -428,7 +428,7 @@ def main():
         stats5.signal.eq("bm12") & stats5.portfolio.eq("High4-Low4")
     ].set_index("metric")
     findings = (
-        f"# Part 4: WRDS replication results\n\n"
+        f"# Tables 4/5: WRDS replication results\n\n"
         f"Evaluation window: {SAMPLE_START} through {SAMPLE_END}; actual holding months "
         f"{manifest['table5_first']} through {manifest['table5_last']}. "
         f"BM High4-Low4 has {int(hl.loc['futures', 'n_months'])} valid months.\n\n"
@@ -448,10 +448,10 @@ def main():
     macros = "\n".join(
         f"\\newcommand{{\\{name}}}{{{hl.loc[metric, stat]:.2f}}}"
         for name, metric, stat in [
-            ("PartFourFutures", "futures", "avg_ret"),
-            ("PartFourRoll", "roll", "avg_ret"),
-            ("PartFourSpot", "spot", "avg_ret"),
-            ("PartFourFuturesT", "futures", "t_stat"),
+            ("TabFiveFutures", "futures", "avg_ret"),
+            ("TabFiveRoll", "roll", "avg_ret"),
+            ("TabFiveSpot", "spot", "avg_ret"),
+            ("TabFiveFuturesT", "futures", "t_stat"),
         ]
     )
     (OUTPUT_DIR / "results_macros.tex").write_text(macros + "\n")

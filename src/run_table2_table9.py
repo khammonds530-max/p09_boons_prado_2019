@@ -1,8 +1,8 @@
 """Build Table 2 (pooled regressions) and Table 9 (factor spanning) from WRDS data.
 
-Pipeline: Doris's cached WRDS pull -> Kayla's panel/return/signal functions
-(``build_regression_data``) -> Doris's portfolio rules (``commodity_factors``)
--> regressions and spanning tests. Outputs go to ``_output/regressions``.
+Pipeline: the cached WRDS pull -> the shared panel, return and signal functions
+(``table2_table9_data``) -> the shared portfolio rules (``table9_factors``)
+-> regressions and spanning tests. Outputs go to ``_output/table2_table9``.
 
 Paper targets are transcribed for comparison only; they are never used to
 choose filters. Differences are diagnostics, not pass/fail tests, because the
@@ -16,20 +16,20 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from build_regression_data import build_characteristics, load_futures_returns, save
-from commodity_factors import factor_returns
-from regression_config import (
+from table2_regressions import display_table2, equal_coefficient_test, run_table2
+from table2_table9_config import (
     BASE_DIR,
     DATA_DIR,
     MANIFEST_FILE,
     NW_LAGS,
     OUTPUT_DIR,
-    RAW_CACHE_DIR,
     SAMPLE_END,
     SAMPLE_START,
+    TABLE45_DATA_DIR,
     UNIVERSE_FILE,
 )
-from regression_latex import (
+from table2_table9_data import build_characteristics, load_futures_returns, save
+from table2_table9_latex import (
     findings_macros,
     latex_comparison,
     latex_correlations,
@@ -39,7 +39,7 @@ from regression_latex import (
     latex_table9,
     macro_file,
 )
-from table2_regressions import display_table2, equal_coefficient_test, run_table2
+from table9_factors import factor_returns
 from table9_spanning import (
     MODELS,
     display_panel_b,
@@ -149,37 +149,37 @@ def compare_targets(table2, spanning, joint, summary):
 
 
 def cross_checks(characteristics, factors):
-    """Independent agreement with Doris's Part 4 outputs, when they exist locally."""
+    """Independent agreement with the Table 4/5 outputs, when they exist locally."""
     rows = []
-    signals_path = RAW_CACHE_DIR / "signals.parquet"
+    signals_path = TABLE45_DATA_DIR / "signals.parquet"
     if signals_path.exists():
-        doris = pd.read_parquet(signals_path)
-        doris["month"] = pd.PeriodIndex(doris.month, freq="M")
-        merged = characteristics.merge(doris, on=["commodity", "month"], suffixes=("", "_part4"))
-        for mine, theirs in [("basis_momentum", "bm12"), ("momentum", "momentum_part4"),
-                             ("basis", "basis_part4")]:
+        t45 = pd.read_parquet(signals_path)
+        t45["month"] = pd.PeriodIndex(t45.month, freq="M")
+        merged = characteristics.merge(t45, on=["commodity", "month"], suffixes=("", "_t45"))
+        for mine, theirs in [("basis_momentum", "bm12"), ("momentum", "momentum_t45"),
+                             ("basis", "basis_t45")]:
             both = merged[mine].notna() & merged[theirs].notna()
             mismatch = merged.loc[merged[mine].isna() != merged[theirs].isna(),
                                   ["commodity", "month"]]
             rows.append({
-                "check": f"Kayla signal {mine} vs Part 4 {theirs}",
+                "check": f"shared signal {mine} vs Table 4/5 {theirs}",
                 "matched_obs": int(both.sum()),
                 "max_abs_difference": float((merged.loc[both, mine] - merged.loc[both, theirs]).abs().max()),
                 "availability_mismatches": len(mismatch),
                 "mismatch_rows": "; ".join(f"{r.commodity} {r.month}" for r in mismatch.itertuples()),
             })
-    monthly_path = BASE_DIR / "_output" / "part4" / "table5_monthly.csv"
+    monthly_path = BASE_DIR / "_output" / "table4_table5" / "table5_monthly.csv"
     if monthly_path.exists():
         t5 = pd.read_csv(monthly_path)
         for signal, factor in [("bm12", "bm_nb"), ("basis", "basis_nb"), ("momentum", "mom_nb")]:
-            doris_hl = t5.loc[t5.signal.eq(signal) & t5.portfolio.eq("High4-Low4")
+            t45_hl = t5.loc[t5.signal.eq(signal) & t5.portfolio.eq("High4-Low4")
                               & t5.metric.eq("futures"), ["holding_month", "value"]]
             mine = factors[["holding_month", factor]].assign(
                 holding_month=factors.holding_month.astype(str))
-            merged = mine.merge(doris_hl, on="holding_month").dropna()
+            merged = mine.merge(t45_hl, on="holding_month").dropna()
             differs = merged.loc[(merged[factor] - merged.value).abs() > 1e-12]
             rows.append({
-                "check": f"factor {factor} vs Part 4 Table 5 {signal} High4-Low4 futures",
+                "check": f"factor {factor} vs Tables 4/5 Table 5 {signal} High4-Low4 futures",
                 "matched_obs": len(merged),
                 "max_abs_difference": float((merged[factor] - merged.value).abs().max()),
                 "availability_mismatches": len(differs),
@@ -253,8 +253,8 @@ def write_findings(table2, spanning, joint, eq_p, checks, summary, comparison):
     lines += [
         ("\nNeither benchmark model prices the basis-momentum factors: alphas remain large and "
         "significant, and both joint tests reject zero alphas, as in the paper.\n"),
-        "## Cross-checks against Part 4\n",
-        checks.to_markdown(index=False) if len(checks) else "Part 4 outputs not present; skipped.",
+        "## Cross-checks against Tables 4/5\n",
+        checks.to_markdown(index=False) if len(checks) else "Tables 4/5 outputs not present; skipped.",
         "",
     ]
     (OUTPUT_DIR / "results.md").write_text("\n".join(lines))
@@ -321,12 +321,12 @@ def main():
         "code_hashes": {
             name: hashlib.sha256((BASE_DIR / name).read_bytes()).hexdigest()
             for name in ["src/build_futures_panel.py", "src/build_futures_returns.py",
-                         "src/build_futures_signals.py", "src/part4_analysis.py",
-                         "src/build_regression_data.py", "src/build_futures_dataset.py",
-                         "src/commodity_factors.py",
+                         "src/build_futures_signals.py", "src/table4_table5.py",
+                         "src/table2_table9_data.py", "src/build_futures_dataset.py",
+                         "src/table9_factors.py",
                          "src/table2_regressions.py", "src/table9_spanning.py",
-                         "src/run_table2_table9.py", "src/regression_config.py",
-                         "src/regression_latex.py",
+                         "src/run_table2_table9.py", "src/table2_table9_config.py",
+                         "src/table2_table9_latex.py",
                          str(UNIVERSE_FILE.relative_to(BASE_DIR))]
         },
         "data_dir": str(DATA_DIR.relative_to(BASE_DIR)),

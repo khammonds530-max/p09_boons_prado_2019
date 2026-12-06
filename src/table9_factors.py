@@ -9,19 +9,19 @@ Factors (all equal-weighted, rebalanced monthly; labelled by holding month):
 * ``mom_nb``:             nearby High4-minus-Low4 return, momentum sort
 * ``avg_nb``:             equal-weighted nearby return of all commodities
 
-The portfolio rules are Doris's (``part4_analysis``): fixed High4/Mid/Low4 sorts
+The portfolio rules are the shared ones (``table4_table5``): fixed High4/Mid/Low4 sorts
 on information at t, alphabetical tie-breaks, a common signal universe, and a
 portfolio-month is missing if any preselected member's outcome is missing (no
 reweighting after observing outcomes). Reusing them keeps these factors equal
-to the High4-Low4 series in Doris's Table 5 in every common month except where
-Kayla's and Part 4's signal availability differ (see ``cross_checks.csv``).
+to the High4-Low4 series in the Table 5 in every common month except where
+the shared and the Table 4/5 signal availability differ (see ``cross_checks.csv``).
 """
 
 import numpy as np
 import pandas as pd
 
-from part4_analysis import portfolio_mean, sort_members
-from regression_config import N_EXTREME
+from analysis_config import N_EXTREME
+from portfolio_sorts import portfolio_mean, sort_members
 
 SIGNALS = {"basis_momentum": "bm", "basis": "basis", "momentum": "mom"}
 FACTORS = ["bm_nb", "bm_spr", "basis_nb", "basis_spr_high4", "basis_spr_low4",
