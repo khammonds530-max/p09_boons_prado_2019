@@ -271,3 +271,159 @@ locations can be moved with `DATA_DIR` and `OUTPUT_DIR` in `.env`.
 Project overview and the map from each exhibit to its code:
 [project overview](docs_src/site/project_overview.md). Code is linted with
 [Ruff](https://docs.astral.sh/ruff/) (`ruff check src dashboard`).
+
+## Live Soft Commodities Monitor
+
+The dashboard includes a Live Market Monitor tab for four commodities with
+recent settlement data available through WRDS Datastream:
+
+- Cotton (CT)
+- Coffee (KC)
+- Cocoa (CC)
+- Orange Juice (OJ)
+
+The monitor extends the historical replication with updated market
+observations while keeping the original replication sample and
+methodology unchanged.
+
+### Launch the Dashboard
+
+From the repository root, activate the project environment and run:
+
+```bash
+streamlit run dashboard/app.py
+```
+
+First-time users must configure their WRDS credentials and complete
+the historical data pipeline (`doit`) before launching the dashboard.
+
+Select the **Live Market Monitor** tab to access:
+
+- Latest monthly basis, momentum, and basis-momentum rankings.
+- Latest available futures settlement curves.
+- Weekly futures curve comparisons.
+- Absolute and percentage settlement price changes for identical contracts.
+- Recent monthly characteristic trends.
+- Data coverage and freshness information.
+
+### Automatic Data Updates
+
+The monitor automatically checks for scheduled updates every hour
+while the dashboard session is active.
+
+- Scheduled acquisition: 6:00 PM Central Time, Monday through Friday.
+- Initial acquisition: automatically triggered when cached data is missing.
+- Manual acquisition: select **Refresh market data** at any time.
+- Weekend acquisition: skipped unless manually requested or the initial
+  cache is missing.
+
+The acquisition schedule determines when WRDS is queried, not when
+new settlement observations become available. Data availability
+depends on the WRDS publication schedule.
+
+Users can also update the monitor without launching the dashboard:
+
+```bash
+doit update_monitor
+```
+
+### Closing and Restarting the Dashboard
+
+To stop the dashboard, press `Ctrl+C` in the terminal where Streamlit
+is running. The terminal may display `^C` when the process stops.
+
+All downloaded and processed data are preserved locally. Closing the
+dashboard does not delete the cache or affect other users running
+their own instances.
+
+Automatic acquisition pauses while the dashboard is closed. When
+the dashboard is reopened, it checks whether a scheduled update
+was missed and performs an incremental update when due.
+
+To restart the dashboard, run:
+
+```bash
+streamlit run dashboard/app.py
+```
+
+Each user runs an independent local instance using their own WRDS
+credentials. The monitor does not depend on another user's computer
+remaining online.
+
+### Incremental Data Acquisition
+
+The monitor maintains two separate rolling caches:
+
+- Monthly observations: 24-month lookback plus the current month.
+- Daily settlements: 90-calendar-day rolling window.
+
+The initial acquisition downloads the required history. Subsequent
+updates retrieve observations beginning seven calendar days before
+the latest cached observation, allowing recent revisions to be
+incorporated without downloading the entire historical dataset.
+
+Monthly observations are deduplicated by contract and month.
+Daily observations are deduplicated by contract and observation date.
+Recent incoming observations replace matching cached observations.
+
+Monitor data are stored separately from the historical replication
+under `_data/monitor/` using the default configuration. All licensed
+WRDS data remain local and are excluded from Git.
+
+### Weekly Futures Curve Comparison
+
+The weekly comparison uses the latest available settlement date
+from each of two consecutive calendar weeks.
+
+Both observation dates are displayed explicitly. Absolute and
+percentage price changes are calculated only for identical futures
+contracts, avoiding differences caused by contract rolls.
+
+If the preceding calendar week is unavailable, the monitor does
+not substitute an older week.
+
+### Validation and Testing
+
+The monitor reuses the historical replication's cleaning and
+characteristic calculation functions.
+
+Validation performed during development includes:
+
+- Exact agreement across 96 comparable characteristic values
+  between the monitor and historical replication.
+- Monthly acquisition reduced from 1,362 to 98 retrieved rows
+  during an incremental update (92.8% reduction).
+- Daily acquisition reduced from 2,953 to 245 retrieved rows
+  during an incremental update (91.7% reduction).
+- Successful weekly comparison of 49 identical futures contracts
+  across the November 27 and December 1, 2026 settlement dates.
+- 32 monitor-specific unit tests covering scheduling, caching,
+  completed-month selection, and weekly contract comparisons.
+
+Run the monitor tests with:
+
+```bash
+python -m pytest -q src/test_monitor.py
+```
+
+Run the complete project test suite with:
+
+```bash
+python -m pytest -q src/
+```
+
+
+
+### Limitations
+
+- The monitor uses daily settlement observations, not real-time
+  intraday prices.
+- Coverage is limited to the four commodities with recent
+  observations available through the selected WRDS series.
+- Monthly characteristics exclude incomplete observation months.
+- The four-commodity universe is insufficient to construct the
+  paper's High4-Low4 portfolios.
+- Historical revisions outside the incremental overlap window
+  are not automatically incorporated.
+- Automatic acquisition requires an active dashboard session
+  and authorized WRDS access.

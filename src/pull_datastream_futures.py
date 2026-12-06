@@ -64,28 +64,59 @@ WHERE c.contrname = %(contrname)s
 ORDER BY p.futcode, date_trunc('month', p.date_), p.date_ DESC
 """
 
+DAILY_QUERY = """
+SELECT DISTINCT ON (p.futcode, p.date_)
+    p.futcode, c.contrname, c.dsmnem, c.contrdate, c.lasttrddate,
+    p.date_, p.settlement, p.volume, p.openinterest
+FROM tr_ds_fut.wrds_fut_contract AS p
+JOIN tr_ds_fut.wrds_contract_info AS c ON p.futcode = c.futcode
+WHERE c.contrname = %(contrname)s
+  AND c.exchtickersymb = %(exchtickersymb)s
+  AND c.isocurrcode = 'USD'
+  AND p.date_ BETWEEN %(start_date)s AND %(end_date)s
+  AND p.settlement IS NOT NULL
+ORDER BY p.futcode, p.date_
+"""
 
 def window():
     """The committed pull window as ``YYYY-MM-DD`` strings."""
     return START_DATE.strftime("%Y-%m-%d"), END_DATE.strftime("%Y-%m-%d")
 
 
-def build_query(contrname, exchtickersymb, start_date, end_date):
-    """SQL and bind parameters for one series.
+def build_query(
+    contrname,
+    exchtickersymb,
+    start_date,
+    end_date,
+    frequency="monthly",
+):
+    """SQL and bind parameters for monthly or daily settlements.
 
-    Selects, for every contract with this name and exchange ticker quoted in
-    US dollars, its last non-missing settlement in each calendar month between
-    ``start_date`` and ``end_date`` inclusive (``DISTINCT ON`` keeps the first
-    row of each contract-month after sorting dates in descending order).
+    Monthly sampling retains the latest non-missing settlement
+    per contract per calendar month.
+
+    Daily sampling retains one settlement per contract per
+    observation date for the live monitor.
     """
+
+    queries = {
+        "monthly": QUERY,
+        "daily": DAILY_QUERY,
+    }
+
+    if frequency not in queries:
+        raise ValueError(
+            f"Unsupported sampling frequency: {frequency}"
+        )
+
     params = {
         "contrname": contrname,
         "exchtickersymb": exchtickersymb,
         "start_date": start_date,
         "end_date": end_date,
     }
-    return QUERY, params
 
+    return queries[frequency], params
 
 def series_spec(row, start_date, end_date):
     """What a cached file must have been pulled with to be reused."""
