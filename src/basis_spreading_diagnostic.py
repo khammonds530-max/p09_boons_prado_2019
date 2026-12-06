@@ -17,8 +17,9 @@ import pandas as pd
 
 import extension_analysis as ext
 from analysis_config import PAPER_WINDOW, REPLICATION_DIR
-from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
-from table1_figure1 import signals_and_outcomes
+from build_futures_dataset import load
+from data_config import RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE, clean_path
+from table1 import signals_and_outcomes
 
 OUTPUT_DIR = REPLICATION_DIR
 PAPER_SAMPLE = PAPER_WINDOW
@@ -76,7 +77,7 @@ def latex_table(table):
 def main():
     """Write the diagnostic table."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    combined = signals_and_outcomes(pd.read_parquet(RETURNS_FILE), pd.read_parquet(PANEL_FILE))
+    combined = signals_and_outcomes(load(SIGNALS_FILE), load(RETURNS_FILE))
     universe = pd.read_csv(UNIVERSE_FILE)
     clean = {r.commodity: pd.read_parquet(clean_path(r.ticker)) for r in universe.itertuples()}
     thinnest = ext.median_total_open_interest(clean).index[: ext.N_THIN_MARKETS]

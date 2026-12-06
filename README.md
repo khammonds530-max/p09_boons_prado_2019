@@ -65,61 +65,74 @@ Datastream series behind each one, including the rough rice, gasoline and
 lumber splices, are in `data_manual/datastream_series.csv`. See
 [data methods](docs_src/site/data_pull_methodology.md).
 
-## Table 1 and Figure 1 — portfolio sorts
+## The exhibits
 
-Replicates the basis, momentum and basis-momentum portfolio sorts using
-the shared monthly futures panel and returns. Commodities are sorted into
-High4, Mid and Low4 portfolios, with nearby and spreading returns evaluated
-using a common eligible commodity universe at portfolio formation.
+Every table and figure has one calculation module and one run script, its own
+doit task and its own output folder. All of them read the same futures
+dataset (`doit futures_dataset`: panel, returns and signals in `_data/futures/`),
+so basis, momentum and basis-momentum are computed once, in
+`src/build_futures_signals.py`, on a full monthly calendar (a missing month is
+never bridged). The High4/Mid/Low4 portfolio rules are shared too
+(`src/portfolio_sorts.py`), and so are the output helpers (`src/exhibit_tools.py`).
 
-From the repository root:
+| Exhibit | Calculations | Run script | `doit` task | Outputs |
+|---|---|---|---|---|
+| Table 1 | `table1.py` | `run_table1.py` | `table1` | `_output/table1/` |
+| Figure 1 | (plots Table 1's portfolios) | `run_figure1.py` | `figure1` | `_output/figure1/` |
+| Table 2 | `table2.py` | `run_table2.py` | `table2` | `_output/table2/` |
+| Table 4 | `table4.py` | `run_table4.py` | `table4` | `_output/table4/` |
+| Table 5 | `table5.py` | `run_table5.py` | `table5` | `_output/table5/` |
+| Table 9 | `table9.py` | `run_table9.py` | `table9` | `_output/table9/` |
 
-```bash
-doit table1_figure1
-python -m pytest -q src/test_table1_figure1.py
-```
+Each exhibit has a test file (`src/test_table1.py`, ... `src/test_table9.py`).
+Plain `doit` builds all of them. The sample is holding months 1986-01 to
+2014-02, the paper's post-1986 column. Missing returns are never imputed, and
+a portfolio-month is missing if any member's return is missing.
 
-Results are saved to `_output/table1_figure1/`, including:
+### Table 1 and Figure 1 — portfolio sorts
 
-- `table1.csv`, `table1.tex` and `table1.html`: portfolio statistics.
-- `table1_statistics.csv`: statistics across historical and extended periods.
-- `figure1_all_historical.png`: historical cumulative log portfolio returns.
-- `monthly_portfolio_returns.csv`: monthly portfolio returns.
-- `table1_memberships.csv`: portfolio formation audit trail.
-- `high4_low4.csv`: monthly long-short factor returns.
-
-The historical evaluation covers January 1986 through February 2014.
-Missing returns are not imputed. Figure 1 uses common observed months
-across the three strategies within each panel.
-
-Tests verify portfolio construction and consistency with the Table 5
-nearby futures portfolios over jointly available observations.
-
-## Tables 2 and 9 — pooled regressions and factor spanning tests
-
-This adds the pooled predictive regressions (course Table 2 = JF Table II) and the
-basis-momentum factor spanning tests (course Table 9 = 2017 manuscript Table 9 = JF
-Table III Panel B). It reuses the shared Datastream futures data, the shared panel, return and signal
-functions, and the shared High4/Low4 portfolio rules. From the repository root:
+Commodities are sorted into High4, Mid and Low4 portfolios on basis-momentum,
+basis and momentum, using a common eligible universe at formation, and
+nearby and spreading returns are evaluated over the next month.
 
 ```bash
-doit table2_table9
-python -m pytest -q src/test_table2_table9.py
+doit table1 figure1
+python -m pytest -q src/test_table1.py
 ```
 
-Results are written to `_output/table2_table9/`: `table2`, `table2_panel_c`, `table9` and
-`table9_panel_a` (as CSV, report-ready LaTeX and HTML), plus `results.md`, `paper_comparison.csv` and
-`cross_checks.csv` (agreement with the Tables 4/5 signals and portfolios). On 1986-01 to 2014-02 holding months, the basis-momentum coefficients
-and spanning alphas are close to the paper's post-1986 estimates. Differences are reported,
-not tuned away. See [Tables 2 and 9 methods](docs_src/site/table2_table9_methodology.md).
+`_output/table1/` holds `table1.csv`, `.tex` and `.html` (portfolio statistics),
+`table1_statistics.csv` (statistics across the sample periods),
+`monthly_portfolio_returns.csv`, `table1_memberships.csv` (the formation audit
+trail) and `high4_low4.csv` (monthly long-short returns).
+`_output/figure1/figure1_all_historical.png` plots the cumulative log returns of
+the same portfolios, over the months observed for all three strategies. The tests
+check the sorts and that Table 1's nearby portfolios equal Table 5's futures
+portfolios in every month. See [Table 1 and Figure 1 methods](docs_src/site/table1_figure1_methodology.md).
 
-The report section is [reports/table2_table9_section.tex](reports/table2_table9_section.tex),
-included in the final report; all of its numbers are generated macros, so rerunning
-`doit table2_table9` updates the text.
+### Tables 2 and 9 — pooled regressions and factor spanning tests
 
-**Setup.** `doit table2_table9` depends on `futures_clean`, so a first run needs WRDS
-access; later runs reuse the local cache. Run `doit` inside the project
-environment: the task calls `python`, and a different interpreter on your `PATH` will fail.
+Course Table 2 (JF Table II) runs pooled predictive regressions on
+basis-momentum; course Table 9 (2017 manuscript Table 9 = JF Table III) tests
+whether two benchmark factor models span the basis-momentum factors.
+
+```bash
+doit table2 table9
+python -m pytest -q src/test_table2.py src/test_table9.py
+```
+
+`_output/table2/` holds `table2` and `table2_panel_c`; `_output/table9/` holds
+`table9`, `table9_panel_a` and `table9_correlations` (each as CSV, report-ready
+LaTeX and HTML), with `results.md`, `paper_comparison.csv` and the monthly factors.
+On 1986-01 to 2014-02 holding months, the basis-momentum coefficients and
+spanning alphas are close to the paper's post-1986 estimates. Differences are
+reported, not tuned away. See [Tables 2 and 9 methods](docs_src/site/table2_table9_methodology.md).
+
+The report section is [reports/table2_table9_section.tex](reports/table2_table9_section.tex);
+all of its numbers are generated macros, so rerunning `doit` updates the text.
+
+**Setup.** The first run needs WRDS access (the tasks depend on the pull);
+later runs reuse the local cache. Run `doit` inside the project environment:
+the tasks call `python`, and a different interpreter on your `PATH` will fail.
 
 **Headline results** (post-1986, the paper's comparable column):
 
@@ -152,39 +165,33 @@ trading day are after month t+2, as in the paper (Section 2.1). Crude oil, heati
 gasoline expire the month before delivery, so filtering on delivery month alone held them one
 contract too close to expiry; the old rule is kept as a robustness note in the methodology page.
 
-**Signals:** every exhibit computes basis, momentum and basis-momentum with the same
-functions (`src/build_futures_signals.py`), on a full monthly calendar, so a missing month
-is never bridged.
+### Tables 4 and 5 — maturity effects and spot/roll decomposition
 
-## Tables 4 and 5 — maturity effects and spot/roll decomposition
-
-This section covers the maturity tests (supplied IA.XI) and spot/roll decomposition
-(supplied IA.XV), based on the shared WRDS panel and return functions.
-Install `requirements.txt`, set up WRDS access as above, then run from the
-repository root:
+Table 4 (supplied IA.XI) sorts on basis-momentum between farther-maturity
+contracts; Table 5 (supplied IA.XV) splits the basis-momentum returns into
+spot and roll on the exact roll date.
 
 ```bash
-doit table4_table5
-python -m pytest -q src/test_table4_table5.py
+doit table4 table5
+python -m pytest -q src/test_table4.py src/test_table5.py
 ```
 
-Results: `_output/table4_table5/table4.html` and `table5.html` (also CSV/LaTeX/PNG),
-with generated findings in `_output/table4_table5/results.md` and monthly audit trails.
-Inputs are the clean futures in ignored `_data/futures/`. No passwords or raw
-WRDS data are committed. The historical evaluation is 1986-01 through 2014-02, not a
-current-data update. Sample/source differences and overlap-convention
-sensitivity are explicit; exact matching to paper numbers is not claimed.
+Results: `_output/table4/table4.html` and `_output/table5/table5.html` (also
+CSV/LaTeX/PNG), with monthly audit trails and generated findings in
+`_output/table5/results.md`. No passwords or raw WRDS data are committed.
+Sample/source differences and overlap-convention sensitivity are explicit; exact
+matching to paper numbers is not claimed.
 
 See [Tables 4/5 methods, setup and limitations](docs_src/site/table4_table5_methodology.md)
 and `src/table4_table5_tour.ipynb.py` for the analysis tour. The final report
 includes `reports/table4_table5_section.tex`.
-Local test and fresh-clone evidence is recorded in
-[Tables 4/5 verification](docs_src/site/table4_table5_verification.md).
 
 ## Replication against the paper
 
 `doit replication_tolerance` compares every replicated number with the paper
-(`_output/replication/tolerance_table.csv` and `.tex`), and
+(`_output/replication/tolerance_table.csv` and `.tex`) and checks that exhibits
+built from the same portfolio agree (`cross_checks.csv`: Table 9's factors equal
+Table 5's High4–Low4 returns in every month), and
 `src/test_replication_tolerance.py` asserts one rule:
 
 - **Post-1986 values** (same sample as ours: Table 1's portfolio means, Table 2

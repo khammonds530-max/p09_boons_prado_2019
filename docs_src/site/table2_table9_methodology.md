@@ -11,8 +11,8 @@ post-1986 alphas, which are the comparable targets for our 1986+ sample.
 
 ```bash
 python -m pip install -r requirements.txt
-doit table2_table9        # runs futures_pull, futures_clean and part4 first if needed
-python -m pytest -q src/test_table2_table9.py
+doit table2 table9        # runs the futures pull and cleaning first if needed
+python -m pytest -q src/test_table2.py src/test_table9.py
 ```
 
 WRDS access is required only for the first data pull (see
@@ -24,11 +24,11 @@ WRDS access is required only for the first data pull (see
 |---|---|---|
 | WRDS records | the shared clean Datastream futures (`_data/futures/clean`) | nothing; no second download |
 | Month-end panel and same-contract returns | the shared `build_futures_panel`, `build_monthly_returns` | nonpositive-price guard (same as Tables 4/5) |
-| Basis, momentum, basis-momentum | the shared `calculate_basis`, `calculate_momentum`, `calculate_basis_momentum` | `M^T2`, `B^T2`, `Curv`, `dSlope` |
+| Basis, momentum, basis-momentum | the shared signals file (`build_futures_signals.py`), read by every exhibit | `M^T2`, `B^T2`, `Curv`, `dSlope` |
 | High4/Mid/Low4 portfolios | the shared `sort_members`, `portfolio_mean` | the seven benchmark factors |
 | Sample window | `analysis_config.SAMPLE_START/END` (1986-01 to 2014-02 holding months) | nothing |
 
-`table2_table9_data.py` adds three things on top of the shared signals:
+`table2.py` adds three things on top of the shared signals:
 
 - **Second-nearby momentum:** `M^T2 = M - BM`. This is exact because the shared
   momentum and basis-momentum use the same 12 consecutive realized months.
@@ -173,12 +173,12 @@ contract months for seasonal commodities than the exchange lists, which would
 change the measured second-nearby contract; we cannot test that without the CRB
 data.
 
-## Validation against Tables 4 and 5 (`cross_checks.csv`)
+## Validation against Table 5 (`replication/cross_checks.csv`)
 
-All exhibits use the same signal functions (`build_futures_signals.py`), and
-the cross-checks confirm it: the signals equal the Table 4/5 signals on every
-observation, and the Table 9 factors equal the Table 5 High4 − Low4 series in
-every month, to machine precision.
+Every exhibit reads the same signals file, so Tables 1, 2, 4, 5 and 9 sort on
+identical signals. The Table 9 factors and the Table 5 High4 − Low4 returns are
+built by separate code, and `cross_checks.csv` confirms they are identical in
+every month.
 
 **Signal fix.** An earlier version of `calculate_basis_momentum` and
 `calculate_momentum` shifted realized returns by row rather than by calendar
@@ -223,27 +223,31 @@ We report the paper's stated rule rather than the one that matches better.
 
 ## Outputs
 
-All generated files are in `_output/table2_table9/` and ignored by Git:
+All generated files are ignored by Git. Table 2 writes to `_output/table2/`
+(`run_table2.py`) and Table 9 to `_output/table9/` (`run_table9.py`):
 
-- `table2`, `table2_panel_c`, `table9`, `table9_panel_a` and
-  `table9_correlations`, each as CSV, LaTeX and HTML.
+- `table2` and `table2_panel_c`; `table9`, `table9_panel_a` and
+  `table9_correlations`; each as CSV, LaTeX and HTML.
 - `table2_statistics.csv` and `table9_spanning_statistics.csv`: unrounded
   coefficients, t statistics, N, dates and the effect of a one-SD move.
 - `table9_joint_tests.csv` (GRS and HAC Wald) and
   `table2_restriction_test.csv`.
 - `factors_monthly.csv` and `factor_memberships.csv`: the full monthly audit trail.
-- `paper_comparison.csv`: diagnostic differences, not pass/fail;
-  `paper_comparison_post1986.tex` shows the like-for-like rows.
-- `cross_checks.csv`, `results.md`, `results_macros.tex` and `run_manifest.json`.
+- `paper_comparison.csv` in each folder: diagnostic differences, not pass/fail.
+  `report_tables.py` puts the like-for-like rows of both side by side
+  (`_output/report/paper_comparison_post1986.tex`).
+- `results.md`, `table2_macros.tex` / `table9_macros.tex` and `run_manifest.json`.
+- `_output/replication/cross_checks.csv`: Table 9's factors against Table 5's
+  High4 − Low4 returns.
 
 The report section `reports/table2_table9_section.tex` inputs the LaTeX tables
-and cites every statistic through a macro in `results_macros.tex`, written by
-`src/table2_table9_latex.py`. A test fails if the section uses a macro the code
-does not generate.
+and cites every statistic through a generated macro. A test
+(`src/test_report.py`) fails if the section uses a macro the code does not
+generate.
 
 ## Tests
 
-`src/test_table2_table9.py` checks:
+`src/test_table2.py` and `src/test_table9.py` check:
 
 - the M^T2 identity, and that no signal uses the return it predicts;
 - Equations 6–7, including gap handling;
@@ -255,5 +259,6 @@ does not generate.
   test with one asset equals the HAC t²;
 - recovery of a planted alpha.
 
-One real-data test skips without the WRDS cache. CI runs this file in
-`.github/workflows/table2-table9-tests.yml`.
+CI runs them in `.github/workflows/exhibit-tests.yml`. The real-data
+check that Table 9's factors equal Table 5's High4 − Low4 returns
+(`src/test_replication_tolerance.py`) skips without the WRDS cache.

@@ -1,5 +1,17 @@
 """Table 2 (JF Table II; 2017 manuscript Table 3): pooled predictive regressions.
 
+The characteristic panel: the shared signals (basis, momentum, basis-momentum)
+plus what Table 2 adds on top of them,
+
+* second-nearby momentum, M^T2_t = M_t - BM_t (exact, since both use the same
+  12 consecutive realized months);
+* the second slope B^T2_t = F3/F2 - 1 and the decomposition of Equations (6)-(7):
+  Curv_t = sum_{s=t-11}^{t-1} (B^T2_s - B_s) and dSlope_t = B^T2_{t-12} - B_t;
+* next-month nearby (R1) and spreading (R1 - R2) returns.
+
+Rows are labelled by formation month t; ``holding_month`` = t + 1. The
+regressions are
+
     R_{i,t+1} = lambda' C_{i,t} + a_{t+1} + mu_i + e_{i,t+1}         (Equation 5)
 
 estimated by OLS with explicit time and commodity dummies, so the reported R^2
@@ -13,6 +25,63 @@ import pandas as pd
 import statsmodels.api as sm
 
 from analysis_config import RETURN_SCALE
+from build_futures_returns import next_month_returns
+
+CHARACTERISTICS = ["commodity", "month", "holding_month", "basis", "momentum",
+                   "basis_momentum", "momentum_t2", "basis_t2", "curv", "dslope",
+                   "ret_nb", "ret_spr"]
+
+
+# ---------------------------------------------------------------------------
+# Characteristic panel
+# ---------------------------------------------------------------------------
+
+
+def second_slope(returns):
+    """B^T2_t = F3/F2 - 1, the slope between the second and third nearby contracts."""
+    prices = returns.pivot(
+        index=["commodity", "month"], columns="nearby_rank", values="settlement"
+    ).reindex(columns=[1, 2, 3, 4])
+    f2, f3 = prices[2], prices[3]
+    return (f3 / f2 - 1).where((f2 > 0) & (f3 > 0)).rename("basis_t2").reset_index()
+
+
+def curvature_and_slope_change(slopes):
+    """Equations (6)-(7) on a full calendar, so missing months are never bridged.
+
+    ``slopes`` has columns commodity, month (Period), basis, basis_t2.
+    """
+    frames = []
+    for commodity, group in slopes.groupby("commodity"):
+        g = group.set_index("month")[["basis", "basis_t2"]].sort_index()
+        g = g.reindex(pd.period_range(g.index.min(), g.index.max(), freq="M"))
+        spread = (g.basis_t2 - g.basis).shift(1)  # s = t-1, ..., t-11
+        out = pd.DataFrame(index=g.index)
+        out["curv"] = spread.rolling(11, min_periods=11).sum()
+        out["dslope"] = g.basis_t2.shift(12) - g.basis
+        out["commodity"] = commodity
+        out.index.name = "month"
+        frames.append(out.reset_index())
+    return pd.concat(frames, ignore_index=True)
+
+
+def build_characteristics(signals, returns):
+    """Merge the shared signals with the Table 2 additions and next-month returns."""
+    signals = signals[["commodity", "month", "basis", "momentum", "basis_momentum"]].merge(
+        second_slope(returns), on=["commodity", "month"], how="left", validate="one_to_one")
+    signals["momentum_t2"] = signals.momentum - signals.basis_momentum
+    signals = signals.merge(
+        curvature_and_slope_change(signals[["commodity", "month", "basis", "basis_t2"]]),
+        on=["commodity", "month"], how="left", validate="one_to_one",
+    ).merge(next_month_returns(returns), on=["commodity", "month"], how="left",
+            validate="one_to_one")
+    signals["holding_month"] = signals.month + 1
+    return signals[CHARACTERISTICS].sort_values(["commodity", "month"]).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# Pooled regressions
+# ---------------------------------------------------------------------------
 
 # (model label, regressors, time FE, commodity FE) -- the paper's columns (1)-(7).
 MODELS = [

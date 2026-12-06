@@ -23,9 +23,12 @@ DOIT_CONFIG = {
     "default_tasks": [
         "futures_overview",
         "futures_validation",
-        "table1_figure1",
-        "table4_table5",
-        "table2_table9",
+        "table1",
+        "figure1",
+        "table2",
+        "table4",
+        "table5",
+        "table9",
         "replication_tolerance",
         "basis_diagnostic",
         "update",
@@ -47,16 +50,17 @@ environ["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"
 
 # fmt: off
 ## Helper functions for automatic execution of Jupyter notebooks
+# Paths are quoted: the project folder may contain spaces.
 def jupyter_execute_notebook(notebook_path):
-    return f"jupyter nbconvert --execute --to notebook --ClearMetadataPreprocessor.enabled=True --inplace {notebook_path}"
+    return f'jupyter nbconvert --execute --to notebook --ClearMetadataPreprocessor.enabled=True --inplace "{notebook_path}"'
 def jupyter_to_html(notebook_path, output_dir=OUTPUT_DIR):
-    return f"jupyter nbconvert --to html --output-dir={output_dir} {notebook_path}"
+    return f'jupyter nbconvert --to html --output-dir="{output_dir}" "{notebook_path}"'
 def jupyter_to_md(notebook_path, output_dir=OUTPUT_DIR):
     """Requires jupytext"""
-    return f"jupytext --to markdown --output-dir={output_dir} {notebook_path}"
+    return f'jupytext --to markdown --output-dir="{output_dir}" "{notebook_path}"'
 def jupyter_clear_output(notebook_path):
     """Clear the output of a notebook"""
-    return f"jupyter nbconvert --ClearOutputPreprocessor.enabled=True --ClearMetadataPreprocessor.enabled=True --inplace {notebook_path}"
+    return f'jupyter nbconvert --ClearOutputPreprocessor.enabled=True --ClearMetadataPreprocessor.enabled=True --inplace "{notebook_path}"'
 # fmt: on
 
 
@@ -66,9 +70,9 @@ def mv(from_path, to_path):
     to_path = Path(to_path)
     to_path.mkdir(parents=True, exist_ok=True)
     if OS_TYPE == "nix":
-        command = f"mv {from_path} {to_path}"
+        command = f'mv "{from_path}" "{to_path}"'
     else:
-        command = f"move {from_path} {to_path}"
+        command = f'move "{from_path}" "{to_path}"'
     return command
 
 
@@ -258,88 +262,146 @@ def task_futures_overview():
         "clean": True,
     }
 
-def task_table1_figure1():
-    """Build Table 1 and Figure 1 from shared futures data."""
-    from data_config import PANEL_FILE, RETURNS_FILE
+# ---------------------------------------------------------------------------
+# Exhibits: one task per table and figure, all reading the shared dataset
+# ---------------------------------------------------------------------------
 
-    table1_output = OUTPUT_DIR / "table1_figure1"
+SHARED_CODE = ["src/analysis_config.py", "src/data_config.py", "src/settings.py",
+               "src/build_futures_dataset.py", "src/build_futures_returns.py",
+               "src/exhibit_tools.py"]
 
+
+def dataset_files():
+    """The shared signals and returns every exhibit reads."""
+    from data_config import RETURNS_FILE, SIGNALS_FILE
+
+    return [SIGNALS_FILE, RETURNS_FILE]
+
+
+def task_table1():
+    """Table 1: basis-momentum, basis and momentum portfolios."""
+    out = OUTPUT_DIR / "table1"
     return {
-        "actions": ["python ./src/run_table1_figure1.py"],
+        "actions": ["python ./src/run_table1.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": [
-            "src/table1_figure1.py",
-            "src/run_table1_figure1.py",
-            "src/portfolio_sorts.py",
-            "src/analysis_config.py",
-            "src/table4_table5.py",
-            "src/data_config.py",
-            "src/settings.py",
-            PANEL_FILE,
-            RETURNS_FILE,
-        ],
-        "targets": [
-            table1_output / name for name in [
-                "monthly_portfolio_returns.csv",
-                "table1_memberships.csv",
-                "table1_statistics.csv",
-                "table1.csv",
-                "table1.html",
-                "table1.tex",
-                "high4_low4.csv",
-                "figure1_all_historical.png",
-            ]
-        ],
+        "file_dep": ["src/run_table1.py", "src/table1.py", "src/portfolio_sorts.py",
+                     *SHARED_CODE, *dataset_files()],
+        "targets": [out / name for name in [
+            "monthly_portfolio_returns.csv", "table1_memberships.csv", "table1_statistics.csv",
+            "table1.csv", "table1.html", "table1.tex", "high4_low4.csv"]],
         "clean": True,
     }
 
 
-def task_table4_table5():
-    """Build Tables 4/5, diagnostics, monthly portfolios and paper comparisons."""
-    from data_config import PANEL_FILE, RETURNS_FILE
-    from run_table4_table5 import main
-    from analysis_config import TABLE4_TABLE5_DATA_DIR as T45_DATA
-    from analysis_config import TABLE4_TABLE5_DIR as T45_OUTPUT
-    from data_config import UNIVERSE_FILE
-
+def task_figure1():
+    """Figure 1: cumulative returns of the Table 1 High4-minus-Low4 portfolios."""
     return {
-        "actions": [main],
-        "task_dep": ["futures_dataset"],
-        "file_dep": [
-                "src/run_table4_table5.py",
-                "src/table4_table5.py",
-                "src/analysis_config.py",
-                "src/build_futures_signals.py",
-                "src/data_config.py",
-                "src/settings.py",
-                UNIVERSE_FILE,
-                PANEL_FILE,
-                RETURNS_FILE,
-            ] + clean_futures_files(),
-        "targets": [T45_OUTPUT / f"table{n}.{ext}" for n in [4, 5] for ext in ["csv", "tex", "html", "png"]]
-                   + [T45_OUTPUT / name for name in [
-                       "run_manifest.json", "paper_comparison.csv", "table4_main_statistics.csv",
-                       "table5_statistics.csv", "results.md", "results_macros.tex",
-                       "coverage_diagnostics.csv", "roll_event_diagnostics.csv",
-                       "decomposition_identity_audit.csv", "table4_statistics.csv",
-                       "table4_monthly.csv", "table5_monthly.csv",
-                       "table4_memberships.csv", "table5_memberships.csv"]]
-                   + [T45_DATA / f"{name}.parquet" for name in ["panel", "returns", "signals", "components"]],
-        "clean": [],
+        "actions": ["python ./src/run_figure1.py"],
+        "task_dep": ["table1"],
+        "file_dep": ["src/run_figure1.py", "src/table1.py", "src/analysis_config.py",
+                     OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
+        "targets": [OUTPUT_DIR / "figure1" / "figure1_all_historical.png"],
+        "clean": True,
     }
+
+
+def task_table2():
+    """Table 2: pooled predictive regressions."""
+    from data_config import MANIFEST_FILE
+
+    out = OUTPUT_DIR / "table2"
+    return {
+        "actions": ["python ./src/run_table2.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": ["src/run_table2.py", "src/table2.py", *SHARED_CODE, *dataset_files(),
+                     MANIFEST_FILE],
+        "targets": [out / f"{name}.{ext}" for name in ["table2", "table2_panel_c"]
+                    for ext in ["csv", "tex", "html"]]
+                   + [out / name for name in [
+                       "table2_statistics.csv", "table2_restriction_test.csv",
+                       "paper_comparison.csv", "results.md", "table2_macros.tex",
+                       "run_manifest.json"]]
+                   + [DATA_DIR / "table2" / "characteristics.parquet"],
+        "clean": True,
+    }
+
+
+def task_table4():
+    """Table 4: basis-momentum between farther-maturity contracts."""
+    from data_config import MANIFEST_FILE
+
+    out = OUTPUT_DIR / "table4"
+    return {
+        "actions": ["python ./src/run_table4.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": ["src/run_table4.py", "src/table4.py", "src/portfolio_sorts.py",
+                     *SHARED_CODE, *dataset_files(), MANIFEST_FILE],
+        "targets": [out / f"table4.{ext}" for ext in ["csv", "tex", "html", "png"]]
+                   + [out / name for name in [
+                       "table4_monthly.csv", "table4_memberships.csv", "table4_statistics.csv",
+                       "table4_main_statistics.csv", "paper_comparison.csv", "run_manifest.json"]],
+        "clean": True,
+    }
+
+
+def task_table5():
+    """Table 5: basis-momentum returns decomposed into spot and roll."""
+    from data_config import MANIFEST_FILE, PANEL_FILE
+
+    out = OUTPUT_DIR / "table5"
+    return {
+        "actions": ["python ./src/run_table5.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": ["src/run_table5.py", "src/table5.py", "src/portfolio_sorts.py",
+                     *SHARED_CODE, *dataset_files(), PANEL_FILE, MANIFEST_FILE]
+                    + clean_futures_files(),
+        "targets": [out / f"table5.{ext}" for ext in ["csv", "tex", "html", "png"]]
+                   + [out / name for name in [
+                       "coverage_diagnostics.csv", "roll_event_diagnostics.csv",
+                       "table5_monthly.csv", "table5_memberships.csv", "table5_statistics.csv",
+                       "decomposition_identity_audit.csv", "paper_comparison.csv",
+                       "results.md", "table5_macros.tex", "run_manifest.json"]]
+                   + [DATA_DIR / "table5" / "components.parquet"],
+        "clean": True,
+    }
+
+
+def task_table9():
+    """Table 9: basis-momentum factors against two benchmark models."""
+    from data_config import MANIFEST_FILE
+
+    out = OUTPUT_DIR / "table9"
+    tables = ["table9", "table9_panel_a", "table9_correlations"]
+    return {
+        "actions": ["python ./src/run_table9.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": ["src/run_table9.py", "src/table9.py", "src/portfolio_sorts.py",
+                     *SHARED_CODE, *dataset_files(), MANIFEST_FILE],
+        "targets": [out / f"{name}.{ext}" for name in tables for ext in ["csv", "tex", "html"]]
+                   + [out / name for name in [
+                       "table9_spanning_statistics.csv", "table9_joint_tests.csv",
+                       "factors_monthly.csv", "factor_memberships.csv", "paper_comparison.csv",
+                       "results.md", "table9_macros.tex", "run_manifest.json"]],
+        "clean": True,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Replication checks, update and extension
+# ---------------------------------------------------------------------------
 
 
 def task_basis_diagnostic():
     """Diagnostic: which commodities drive basis's power for spreading returns."""
-    from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+    from data_config import UNIVERSE_FILE
 
     out = OUTPUT_DIR / "replication"
     return {
         "actions": ["python ./src/basis_spreading_diagnostic.py"],
         "task_dep": ["futures_dataset"],
         "file_dep": ["src/basis_spreading_diagnostic.py", "src/extension_analysis.py",
-                     "src/table1_figure1.py", "src/table4_table5.py", UNIVERSE_FILE,
-                     PANEL_FILE, RETURNS_FILE] + clean_futures_files(),
+                     "src/table1.py", "src/portfolio_sorts.py", UNIVERSE_FILE,
+                     *dataset_files()] + clean_futures_files(),
         "targets": [out / "basis_spreading_diagnostic.csv", out / "basis_spreading_diagnostic.tex"],
         "clean": True,
     }
@@ -350,9 +412,9 @@ def task_update():
     update = OUTPUT_DIR / "update"
     return {
         "actions": ["python ./src/run_update.py"],
-        "task_dep": ["table1_figure1"],
-        "file_dep": ["src/run_update.py", "src/table4_table5.py", "src/settings.py",
-                     OUTPUT_DIR / "table1_figure1" / "monthly_portfolio_returns.csv"],
+        "task_dep": ["table1"],
+        "file_dep": ["src/run_update.py", "src/portfolio_sorts.py", "src/settings.py",
+                     OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
         "targets": [update / n for n in ["update_table.csv", "update_table.tex",
                                          "update_cumulative.png", "update_macros.tex",
                                          "results.md"]],
@@ -365,23 +427,25 @@ def task_replication_tolerance():
     replication = OUTPUT_DIR / "replication"
     return {
         "actions": ["python ./src/replication_tolerance.py"],
-        "task_dep": ["table1_figure1", "table4_table5", "table2_table9"],
+        "task_dep": ["table1", "table2", "table4", "table5", "table9"],
         "file_dep": [
             "src/replication_tolerance.py",
             "data_manual/paper_table1_post1986.csv",
-            OUTPUT_DIR / "table1_figure1" / "table1_statistics.csv",
-            OUTPUT_DIR / "table2_table9" / "paper_comparison.csv",
-            OUTPUT_DIR / "table4_table5" / "paper_comparison.csv",
+            OUTPUT_DIR / "table1" / "table1_statistics.csv",
+            *[OUTPUT_DIR / name / "paper_comparison.csv"
+              for name in ["table2", "table4", "table5", "table9"]],
+            OUTPUT_DIR / "table9" / "factors_monthly.csv",
+            OUTPUT_DIR / "table5" / "table5_monthly.csv",
         ],
         "targets": [replication / n for n in ["tolerance_table.csv", "tolerance_table.tex",
-                                              "results.md"]],
+                                              "results.md", "cross_checks.csv"]],
         "clean": True,
     }
 
 
 def task_extension():
     """Build Basis-Momentum Monitor (the extension): monitor, trading costs, robustness, case studies."""
-    from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, UNIVERSE_FILE
 
     names = [
         "monitor_current_positions.csv", "monitor_tracking.csv", "monitor_rolling.csv",
@@ -396,68 +460,25 @@ def task_extension():
         "file_dep": [
             "src/run_extension.py",
             "src/extension_analysis.py",
-            "src/table1_figure1.py",
-            "src/table4_table5.py",
-            "src/analysis_config.py",
-            "src/data_config.py",
-            "src/settings.py",
+            "src/table1.py",
+            "src/portfolio_sorts.py",
+            *SHARED_CODE,
             UNIVERSE_FILE,
             PANEL_FILE,
-            RETURNS_FILE,
+            *dataset_files(),
         ] + clean_futures_files(),
         "targets": [OUTPUT_DIR / "extension" / name for name in names],
         "clean": True,
     }
 
 
-def task_table2_table9():
-    """Build Table 2 and Table 9 using shared futures returns."""
-    from data_config import MANIFEST_FILE, RETURNS_FILE
-    from analysis_config import TABLE2_TABLE9_DATA_DIR as T29_DATA
-    from analysis_config import TABLE2_TABLE9_DIR as T29_OUTPUT
-    from analysis_config import TABLE4_TABLE5_DATA_DIR as T45_DATA
-    from analysis_config import TABLE4_TABLE5_DIR as T45_OUTPUT
-
-    tables = ["table2", "table2_panel_c", "table9", "table9_panel_a", "table9_correlations"]
-    return {
-        "actions": ["python ./src/run_table2_table9.py"],
-        # part4 also writes the Tables 4/5 signals/Table 5 series used in cross_checks.csv.
-        "task_dep": ["futures_dataset", "table4_table5"],
-        "file_dep": [
-            "src/run_table2_table9.py",
-            "src/analysis_config.py",
-            "src/table2_table9_data.py",
-            "src/table9_factors.py",
-            "src/table2_regressions.py",
-            "src/table9_spanning.py",
-            "src/table2_table9_latex.py",
-            "src/build_futures_signals.py",
-            "src/data_config.py",
-            "src/table4_table5.py",
-            "src/settings.py",
-            RETURNS_FILE,
-            MANIFEST_FILE,
-            T45_DATA / "signals.parquet",
-            T45_OUTPUT / "table5_monthly.csv",
-        ],
-        "targets": [T29_OUTPUT / f"{name}.{ext}" for name in tables for ext in ["csv", "tex", "html"]]
-                   + [T29_OUTPUT / name for name in [
-                       "table2_statistics.csv", "table2_restriction_test.csv",
-                       "table9_spanning_statistics.csv", "table9_joint_tests.csv",
-                       "factors_monthly.csv", "factor_memberships.csv",
-                       "paper_comparison.csv", "paper_comparison_post1986.tex",
-                       "cross_checks.csv", "results.md",
-                       "results_macros.tex", "run_manifest.json"]]
-                   + [T29_DATA / f"{name}.parquet" for name in ["characteristics", "panel_returns"]],
-        "clean": [],
-    }
-
-
 notebook_tasks = {
     "table4_table5_tour.ipynb.py": {
         "path": "./src/table4_table5_tour.ipynb.py",
-        "file_dep": [OUTPUT_DIR / "table4_table5/table4.csv", OUTPUT_DIR / "table4_table5/table5.csv",
-                     OUTPUT_DIR / "table4_table5/table4_main_statistics.csv", OUTPUT_DIR / "table4_table5/paper_comparison.csv"],
+        "file_dep": [OUTPUT_DIR / "table4" / "table4.csv", OUTPUT_DIR / "table5" / "table5.csv",
+                     OUTPUT_DIR / "table4" / "table4_main_statistics.csv",
+                     OUTPUT_DIR / "table4" / "paper_comparison.csv",
+                     OUTPUT_DIR / "table5" / "paper_comparison.csv"],
         "targets": [],
     },
 }
@@ -476,7 +497,7 @@ def task_run_notebooks():
             "name": notebook,
             "actions": [
                 """python -c "import sys; from datetime import datetime; print(f'Start """ + notebook + """: {datetime.now()}', file=sys.stderr)" """,
-                f"jupytext --to notebook --output {notebook_path} {pyfile_path}",
+                f'jupytext --to notebook --output "{notebook_path}" "{pyfile_path}"',
                 jupyter_execute_notebook(notebook_path),
                 jupyter_to_html(notebook_path),
                 mv(notebook_path, OUTPUT_DIR),
@@ -504,17 +525,21 @@ def task_report_tables():
     out = OUTPUT_DIR / "report"
     return {
         "actions": ["python ./src/report_tables.py"],
-        "task_dep": ["futures_combine", "futures_overview", "futures_validation", "table1_figure1",
-                     "replication_tolerance", "basis_diagnostic", "extension"],
+        "task_dep": ["futures_combine", "futures_overview", "futures_validation", "table1",
+                     "table2", "table9", "replication_tolerance", "basis_diagnostic", "extension"],
         "file_dep": [
             "src/report_tables.py",
+            "src/run_table2.py",
+            "src/run_table9.py",
             "data_manual/paper_table1_post1986.csv",
+            OUTPUT_DIR / "table2" / "paper_comparison.csv",
+            OUTPUT_DIR / "table9" / "paper_comparison.csv",
             DATA_DIR / "futures" / "sources.csv",
             OUTPUT_DIR / "commodity_overview.csv",
             OUTPUT_DIR / "validation" / "databento_validation.csv",
             OUTPUT_DIR / "replication" / "tolerance_table.csv",
             OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.csv",
-            OUTPUT_DIR / "table1_figure1" / "table1_statistics.csv",
+            OUTPUT_DIR / "table1" / "table1_statistics.csv",
             OUTPUT_DIR / "extension" / "costs_net_returns.csv",
             OUTPUT_DIR / "extension" / "case_study_drawdown.csv",
             OUTPUT_DIR / "extension" / "case_study_contributions.csv",
@@ -523,6 +548,7 @@ def task_report_tables():
         ],
         "targets": [out / n for n in ["report_macros.tex", "overview_table.tex",
                                       "validation_table.tex", "table1_layout.tex",
+                                      "paper_comparison_post1986.tex",
                                       "extension_costs_table.tex",
                                       "current_positions_table.tex"]],
         "clean": True,
@@ -535,19 +561,24 @@ def task_compile_latex_docs():
     generated = [
         OUTPUT_DIR / "report" / n for n in [
             "report_macros.tex", "overview_table.tex", "validation_table.tex",
-            "table1_layout.tex", "extension_costs_table.tex", "current_positions_table.tex"]
+            "table1_layout.tex", "paper_comparison_post1986.tex",
+            "extension_costs_table.tex", "current_positions_table.tex"]
     ] + [
         OUTPUT_DIR / "update" / "update_macros.tex",
         OUTPUT_DIR / "update" / "update_table.tex",
         OUTPUT_DIR / "update" / "update_cumulative.png",
         OUTPUT_DIR / "replication" / "tolerance_table.tex",
         OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.tex",
-        OUTPUT_DIR / "table2_table9" / "results_macros.tex",
-        OUTPUT_DIR / "table4_table5" / "results_macros.tex",
-        OUTPUT_DIR / "table4_table5" / "table4.tex",
-        OUTPUT_DIR / "table4_table5" / "table5.tex",
+        *[OUTPUT_DIR / "table2" / f"{name}.tex" for name in ["table2_macros", "table2",
+                                                               "table2_panel_c"]],
+        *[OUTPUT_DIR / "table9" / f"{name}.tex" for name in ["table9_macros", "table9",
+                                                               "table9_panel_a",
+                                                               "table9_correlations"]],
+        OUTPUT_DIR / "table4" / "table4.tex",
+        OUTPUT_DIR / "table5" / "table5.tex",
+        OUTPUT_DIR / "table5" / "table5_macros.tex",
         OUTPUT_DIR / "futures_data_coverage.png",
-        OUTPUT_DIR / "table1_figure1" / "figure1_all_historical.png",
+        OUTPUT_DIR / "figure1" / "figure1_all_historical.png",
         OUTPUT_DIR / "validation" / "databento_validation.png",
         OUTPUT_DIR / "extension" / "monitor_cumulative.png",
         OUTPUT_DIR / "extension" / "costs_net_returns.png",
@@ -559,7 +590,7 @@ def task_compile_latex_docs():
             f"latexmk -xelatex -halt-on-error -interaction=nonstopmode -cd {report}",
             f"latexmk -xelatex -c -cd {report}",  # remove auxiliary files
         ],
-        "task_dep": ["report_tables", "update", "table2_table9", "table4_table5"],
+        "task_dep": ["report_tables", "update", "figure1", "table2", "table4", "table5", "table9"],
         "file_dep": [
             report,
             "./reports/table2_table9_section.tex",

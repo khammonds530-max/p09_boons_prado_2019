@@ -15,8 +15,8 @@ passwords or any `.env` file.
 
 ```bash
 python -m pip install -r requirements.txt
-doit table4_table5
-python -m pytest -q src/test_table4_table5.py
+doit table4 table5
+python -m pytest -q src/test_table4.py src/test_table5.py
 ```
 
 Equivalent individual steps:
@@ -24,7 +24,9 @@ Equivalent individual steps:
 ```bash
 python src/pull_datastream_futures.py
 python src/clean_datastream_futures.py
-python src/run_table4_table5.py
+python src/build_futures_dataset.py
+python src/run_table4.py
+python src/run_table5.py
 jupytext --to notebook --output _output/table4_table5_tour.ipynb src/table4_table5_tour.ipynb.py
 jupyter nbconvert --execute --to notebook --inplace _output/table4_table5_tour.ipynb
 ```
@@ -44,8 +46,9 @@ splices) and the cleaning rules are documented in
 one row per contract and month with the contract's last settlement in that
 month, which is lossless for the month-end panel and same-contract returns.
 
-The runner directly calls her `build_futures_panel`, `build_monthly_returns`
-and `calculate_basis` functions. Her panel is post-roll: both the delivery month
+Both tables read the shared futures dataset (panel, returns and signals, built
+by `build_futures_panel`, `build_monthly_returns` and `build_futures_signals`).
+The panel is post-roll: both the delivery month
 and the last trading day must be strictly after formation month t+2.
 The same selected contract is repriced at t+1. The return stored at t is the
 forward holding-period return, not the return already known at t.
@@ -72,7 +75,7 @@ The main conditional row uses same-side agreement:
 + |Low4(BM12) intersect Low4(BM23)| <= 3
 ```
 
-BM34 is handled analogously. **Convention to review with the team:** the caption
+BM34 is handled analogously. **Convention:** the caption
 does not explicitly resolve whether opposite-side matches should count.
 Unsigned overlap of the two eight-name unions is therefore exported in rows
 ending `_union_sensitivity`. This choice is not presented as author-confirmed.
@@ -136,34 +139,37 @@ Known coverage limits: gasoline is spliced from HU to RBOB from the January
 in August 1986, before additional signal warmup. WRDS contains a small number
 of irregular first-contract changes in rough rice and silver. These are
 quarantined and listed in `roll_event_diagnostics.csv`; their months may be
-missing from Table 5. Full-sample versus common-sample effects should be
-reviewed before merging into the team's main results.
+missing from Table 5.
 
 ## Outputs and report handoff
 
-All generated files are under `_output/table4_table5/` and ignored by Git:
+All generated files are ignored by Git. Table 4 writes to `_output/table4/`
+(`run_table4.py`) and Table 5 to `_output/table5/` (`run_table5.py`):
 
 - `table4` / `table5`: CSV, LaTeX, HTML and PNG previews.
 - `table*_monthly.csv`: monthly returns, formation and holding months.
 - `table*_memberships.csv`: exact commodity selection by month and signal.
 - `table*_statistics.csv`: unrounded statistics, N, dates and sensitivities.
-- `coverage_diagnostics.csv` and `roll_event_diagnostics.csv`: exclusions.
-- `decomposition_identity_audit.csv`: portfolio identity residuals.
+- `coverage_diagnostics.csv` and `roll_event_diagnostics.csv` (Table 5): exclusions.
+- `decomposition_identity_audit.csv` (Table 5): portfolio identity residuals.
 - `paper_comparison.csv`: targets versus WRDS results; diagnostic, not pass/fail.
-- `results.md` and `results_macros.tex`: generated findings and report numbers.
+- `results.md` and `table5_macros.tex` (Table 5): generated findings and report numbers.
 - `run_manifest.json`: sample settings, input manifest hash and code hashes.
 
 WRDS data, hashes and download dates are documented locally in
 `_data/futures/source_manifest.json`. Restricted raw records are not registered
-for public download. `reports/table4_table5_section.tex` can be included in the team's
-main report after `doit table4_table5`. ChartBook registration covers only generated
-aggregate statistics and the analysis-tour notebook; no site is published here.
+for public download. `reports/table4_table5_section.tex` is included in the
+final report. ChartBook registration covers only generated aggregate statistics
+and the analysis-tour notebook.
 
 ## Verification scope
 
-`src/test_table4_table5.py` tests calendar alignment, same-contract returns, roll-event
-pricing, multiplicative identities, sorting, missing outcomes and units.
+`src/test_table4.py` and `src/test_table5.py` test the sorts, roll-event pricing,
+multiplicative identities and missing outcomes; calendar alignment and
+same-contract returns are tested with the shared dataset
+(`src/test_futures_dataset.py`), and sorting and units with the shared rules
+(`src/test_portfolio_sorts.py`).
 Synthetic fixtures are labelled and used only for tests, never as empirical
 tables. One local-data identity check skips without a WRDS cache. GitHub
-Actions runs the credential-free Tables 4/5 tests on pushes and pull requests;
-this does not claim to validate the other members' future analyses.
+Actions runs the credential-free tests on pushes and pull requests
+(`.github/workflows/exhibit-tests.yml`).

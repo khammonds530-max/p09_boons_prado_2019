@@ -1,6 +1,6 @@
 """The update: did the Table 1 sorts survive the paper's sample and its publication?
 
-Reads the monthly portfolio returns of the Table 1 sorts (``table1_figure1``,
+Reads the monthly portfolio returns of the Table 1 sorts (``run_table1``,
 data through ``END_DATE``) and compares the High4-minus-Low4 portfolios of
 basis-momentum, basis and momentum across four windows: the paper's post-1986
 sample (1986-02 to 2014-02), everything after it, the five years before
@@ -29,13 +29,13 @@ from analysis_config import (
     POST_SAMPLE_START,
     PUBLISHED,
     T_SIGNIFICANT,
-    TABLE1_FIGURE1_DIR,
+    TABLE1_DIR,
     UPDATE_DIR,
 )
 from portfolio_sorts import summarize
 from settings import END_DATE
 
-TABLE1_RETURNS = TABLE1_FIGURE1_DIR / "monthly_portfolio_returns.csv"
+TABLE1_RETURNS = TABLE1_DIR / "monthly_portfolio_returns.csv"
 PAPER_SAMPLE_END = PAPER_WINDOW[1]
 END_MONTH = pd.Period(END_DATE, freq="M")
 WINDOWS = {

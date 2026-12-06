@@ -1,9 +1,9 @@
-"""Table 1 and Figure 1: commodity portfolios sorted on basis-momentum.
+"""Table 1: commodity portfolios sorted on basis-momentum, basis and momentum.
 
-Pure calculations: formation-month signals and next-month outcomes, the
-High4/Mid/Low4 sorts on basis-momentum, basis and momentum (a common universe
-in which all three signals exist), statistics by sample period, and the Table 1
-layout. ``run_table1_figure1.py`` reads the data and writes the outputs.
+Pure calculations: the shared signals beside next-month outcomes, the
+High4/Mid/Low4 sorts (a common universe in which all three signals exist),
+statistics by sample period, and the Table 1 layout. ``run_table1.py`` writes
+the outputs; Figure 1 (``run_figure1.py``) plots the same monthly portfolios.
 """
 
 
@@ -18,7 +18,7 @@ from analysis_config import (
     SAMPLE_END,
     SAMPLE_START,
 )
-from build_futures_signals import maturity_signals
+from build_futures_returns import next_month_returns
 from portfolio_sorts import portfolio_mean, sort_members, summarize
 
 SIGNALS = ["bm12", "basis", "momentum"]
@@ -38,72 +38,26 @@ PERIODS = {
     "extended": ("1986-01", None),
 }
 
-def signals_and_outcomes(returns, panel):
-    """Combine formation-month signals with next-month returns."""
+def signals_and_outcomes(signals, returns):
+    """Formation-month signals beside next-month nearby and spreading returns.
 
-    returns = returns.copy()
-    panel = panel.copy()
-
-    returns["month"] = pd.PeriodIndex(
-        returns["month"], freq="M"
-    )
-
-    panel["month"] = pd.PeriodIndex(
-        panel["month"], freq="M"
-    )
-
-    signals = maturity_signals(returns)[
-        ["commodity", "month", "bm12", "momentum"]
-    ]
-
-    prices = panel.pivot(
-        index=["commodity", "month"],
-        columns="nearby_rank",
-        values="settlement",
-    ).reindex(columns=[1, 2])
-
-    outcomes = returns.pivot(
-        index=["commodity", "month"],
-        columns="nearby_rank",
-        values="monthly_return",
-    ).reindex(columns=[1, 2])
-
-    basis = (prices[2] / prices[1] - 1).where(
-        (prices[1] > 0) & (prices[2] > 0)
-    )
-
-    basis = basis.rename("basis").reset_index()
-
-    outcomes = pd.DataFrame({
-        "nearby": outcomes[1],
-        "spreading": outcomes[1] - outcomes[2],
-    }).reset_index()
-
-    combined = signals.merge(
-        basis,
-        on=["commodity", "month"],
-        how="left",
-        validate="one_to_one",
-    )
-
-    combined = combined.merge(
-        outcomes,
-        on=["commodity", "month"],
-        how="left",
-        validate="one_to_one",
-    )
-
-    return combined
+    ``signals`` and ``returns`` are the shared futures dataset files (see
+    ``build_futures_dataset.load``).
+    """
+    combined = signals[["commodity", "month", "basis_momentum", "momentum", "basis"]].rename(
+        columns={"basis_momentum": "bm12"})
+    outcomes = next_month_returns(returns).rename(columns={"ret_nb": "nearby", "ret_spr": "spreading"})
+    return combined.merge(outcomes, on=["commodity", "month"], how="left", validate="one_to_one")
 
 
-def portfolio_series(returns, panel, common=True):
+def portfolio_series(signals, returns, common=True):
     """Construct monthly characteristic-sorted portfolios.
 
     By default, use commodities with all three signals available
     so that the sorts share a common eligible universe.
     """
 
-    combined = signals_and_outcomes(returns, panel)
+    combined = signals_and_outcomes(signals, returns)
     return portfolios_from_combined(combined, common=common)
 
 

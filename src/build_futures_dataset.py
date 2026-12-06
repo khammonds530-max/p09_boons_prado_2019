@@ -8,14 +8,15 @@ Runs the shared panel, return and signal builders on the clean Datastream files 
 * ``build_monthly_returns``    -> same-contract returns, labelled by formation
   month (the paper's Equation (1));
 * ``calculate_basis``, ``calculate_momentum``, ``calculate_basis_momentum``
-  -> B_t = F2/F1 - 1, M_t, and BM_t = prod(1+R1) - prod(1+R2) over 12 months.
+  -> B_t = F2/F1 - 1, M_t, and BM_t = prod(1+R1) - prod(1+R2) over 12 months;
+  ``maturity_signals`` -> bm23 and bm34, basis-momentum between the second
+  and third and the third and fourth nearby contracts (Table 4).
 
 The files cover everything the clean data cover, through ``END_DATE`` of
 ``settings.py``; the replication exhibits restrict themselves to the paper's
 sample. They are written to ``DATA_DIR/futures`` (see ``data_config``)
-and read by the dashboard, the commodity overview and the coverage plot.
-``table2_table9_data.py`` uses ``panel_and_returns`` from here, so the
-regressions and these files apply the same rules.
+and every exhibit reads them (``load``), so all tables and figures use the
+same panel, returns and signals.
 """
 
 import numpy as np
@@ -27,6 +28,7 @@ from build_futures_signals import (
     calculate_basis,
     calculate_basis_momentum,
     calculate_momentum,
+    maturity_signals,
 )
 from data_config import (
     CLEAN_DIR,
@@ -38,6 +40,8 @@ from data_config import (
 )
 
 SIGNAL_COLUMNS = ["basis", "momentum", "basis_momentum"]
+MATURITY_COLUMNS = ["bm23", "bm34"]
+PERIOD_COLUMNS = ["month", "contract_month", "next_month"]
 
 
 def panel_and_returns(raw, commodity, ticker):
@@ -60,7 +64,8 @@ def signals_from_returns(returns):
     """Basis, momentum and basis-momentum, one row per commodity-month.
 
     An outer merge keeps a month even when a signal is missing (momentum needs
-    12 months of history, so the first year of each commodity has none).
+    12 months of history, so the first year of each commodity has none). The
+    farther-maturity bm23 and bm34 are added on the same rows.
     """
     frames = [calculate_basis(returns), calculate_momentum(returns),
               calculate_basis_momentum(returns)]
@@ -70,7 +75,9 @@ def signals_from_returns(returns):
     for frame in frames[1:]:
         signals = signals.merge(frame, on=["commodity", "month"], how="outer",
                                 validate="one_to_one")
-    return signals[["commodity", "month", *SIGNAL_COLUMNS]].sort_values(
+    signals = signals.merge(maturity_signals(returns)[["commodity", "month", *MATURITY_COLUMNS]],
+                            on=["commodity", "month"], how="left", validate="one_to_one")
+    return signals[["commodity", "month", *SIGNAL_COLUMNS, *MATURITY_COLUMNS]].sort_values(
         ["commodity", "month"]).reset_index(drop=True)
 
 
@@ -103,6 +110,15 @@ def to_parquet(frame, path):
             frame[column] = frame[column].astype(str)
     path.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(path, index=False)
+
+
+def load(path):
+    """Read a file written by ``to_parquet``, restoring the monthly periods."""
+    frame = pd.read_parquet(path)
+    for column in PERIOD_COLUMNS:
+        if column in frame.columns:
+            frame[column] = pd.PeriodIndex(frame[column], freq="M")
+    return frame
 
 
 def main():

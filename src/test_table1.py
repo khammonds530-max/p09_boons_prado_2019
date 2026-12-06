@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import table1_figure1
-from analysis_config import TABLE1_FIGURE1_DIR, TABLE4_TABLE5_DIR
-from table1_figure1 import portfolio_series
+import table1
+from analysis_config import TABLE1_DIR, TABLE5_DIR
+from table1 import portfolio_series
 
 
 def test_portfolio_sorting(monkeypatch):
@@ -23,9 +23,9 @@ def test_portfolio_sorting(monkeypatch):
     })
 
     monkeypatch.setattr(
-        table1_figure1,
+        table1,
         "signals_and_outcomes",
-        lambda returns, panel: combined.copy(),
+        lambda signals, returns: combined.copy(),
     )
 
     monthly, memberships = portfolio_series(None, None)
@@ -53,8 +53,8 @@ def test_portfolio_sorting(monkeypatch):
 def test_table1_table5_consistency():
     """Compare nearby returns on identical valid holding months."""
 
-    table1_file = TABLE1_FIGURE1_DIR / "monthly_portfolio_returns.csv"
-    t45_file = TABLE4_TABLE5_DIR / "table5_monthly.csv"
+    table1_file = TABLE1_DIR / "monthly_portfolio_returns.csv"
+    t45_file = TABLE5_DIR / "table5_monthly.csv"
 
     if not table1_file.exists() or not t45_file.exists():
         pytest.skip("Run the replication pipeline first.")

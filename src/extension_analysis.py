@@ -2,7 +2,7 @@
 
 The paper shows that basis-momentum sorts earned large gross returns through
 February 2014. This module answers three questions a user of the signal would
-ask next, using the exact Table 1 sorts from ``table1_figure1``:
+ask next, using the exact Table 1 sorts from ``table1``:
 
 * **Monitor.** Which commodities does the signal hold this month, and is the
   strategy still working after the paper's sample and after publication?
@@ -27,7 +27,7 @@ from analysis_config import (  # noqa: F401 (re-exported to run_extension and th
     PUBLISHED,
 )
 from portfolio_sorts import summarize
-from table1_figure1 import portfolios_from_combined
+from table1 import portfolios_from_combined
 
 ROLLING_MONTHS = 60
 COST_GRID_BPS = [0, 2, 5, 10, 20, 50]

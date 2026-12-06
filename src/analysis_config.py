@@ -60,14 +60,19 @@ IDENTITY_ATOL = 1e-12
 # Output and intermediate folders, one per exhibit or rubric item
 # ---------------------------------------------------------------------------
 
-TABLE1_FIGURE1_DIR = OUTPUT_DIR / "table1_figure1"
-TABLE2_TABLE9_DIR = OUTPUT_DIR / "table2_table9"
-TABLE4_TABLE5_DIR = OUTPUT_DIR / "table4_table5"
+TABLE1_DIR = OUTPUT_DIR / "table1"
+FIGURE1_DIR = OUTPUT_DIR / "figure1"
+TABLE2_DIR = OUTPUT_DIR / "table2"
+TABLE4_DIR = OUTPUT_DIR / "table4"
+TABLE5_DIR = OUTPUT_DIR / "table5"
+TABLE9_DIR = OUTPUT_DIR / "table9"
 VALIDATION_DIR = OUTPUT_DIR / "validation"
 REPLICATION_DIR = OUTPUT_DIR / "replication"
 UPDATE_DIR = OUTPUT_DIR / "update"
 EXTENSION_DIR = OUTPUT_DIR / "extension"
 REPORT_DIR = OUTPUT_DIR / "report"
 
-TABLE2_TABLE9_DATA_DIR = DATA_DIR / "table2_table9"
-TABLE4_TABLE5_DATA_DIR = DATA_DIR / "table4_table5"
+# Intermediate data an exhibit builds on top of the shared futures dataset:
+# Table 2's characteristic panel and Table 5's spot/roll components.
+TABLE2_DATA_DIR = DATA_DIR / "table2"
+TABLE5_DATA_DIR = DATA_DIR / "table5"

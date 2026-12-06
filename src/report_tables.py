@@ -1,13 +1,16 @@
 """Generate the numbers and tables the LaTeX report quotes.
 
 The rubric requires every statistic in the report to come from code. The
-replication sections already read macros written by their own pipelines
-(``_output/table2_table9/results_macros.tex``, ``_output/table4_table5/results_macros.tex``,
-``_output/update/update_macros.tex``). This script writes the rest from the
-generated CSV outputs:
+replication sections already read macros written by their own exhibits
+(``table2_macros.tex``, ``table9_macros.tex``, ``table5_macros.tex`` and
+``update_macros.tex`` in their output folders). This script writes the rest
+from the generated CSV outputs:
 
 - ``report_macros.tex``: data coverage, validation, comparison with the paper,
-  the basis diagnostic and the extension, as ``\\Rpt...`` macros;
+  the basis diagnostic and the extension, as ``\\Rpt...`` macros, and the
+  median gap to the paper across Tables 2 and 9 (``\\Comp...``);
+- ``paper_comparison_post1986.tex``: the like-for-like Table 2 and Table 9
+  rows beside the paper's post-1986 estimates;
 - ``overview_table.tex``: Table IA.1 (commodities, sample start, mean returns);
 - ``validation_table.tex``: Datastream against Databento, per commodity;
 - ``table1_layout.tex``: Table 1 for 1986-2014 in the paper's layout;
@@ -21,7 +24,25 @@ import pandas as pd
 
 from analysis_config import DATA_DIR, OUTPUT_DIR, REPORT_DIR, T_SIGNIFICANT
 from data_config import PAPER_TABLE1_FILE as TABLE1_TARGETS
+from exhibit_tools import num, paper_value
+from exhibit_tools import row as tex_row
+from exhibit_tools import tabular as booktabs
+from run_table2 import MATH_LABELS
+from run_table9 import BGR, SHORT_FACTOR, SZ
 from settings import END_DATE
+
+COMPARABLE_ROWS = [  # post-1986 targets the paper actually reports
+    ("Table 2 (7), nearby", "2", "nearby|(7)|basis_momentum", MATH_LABELS["basis_momentum"]),
+    ("", "2", "nearby|(7)|basis", MATH_LABELS["basis"]),
+    ("", "2", "nearby|(7)|momentum", MATH_LABELS["momentum"]),
+    ("Table 2 (7), spreading", "2", "spreading|(7)|basis_momentum", MATH_LABELS["basis_momentum"]),
+    ("", "2", "spreading|(7)|basis", MATH_LABELS["basis"]),
+    ("", "2", "spreading|(7)|momentum", MATH_LABELS["momentum"]),
+    ("Table 9, Szymanowska et al.", "9", f"{SZ}|bm_nb", r"$\alpha$ " + SHORT_FACTOR["bm_nb"]),
+    ("", "9", f"{SZ}|bm_spr", r"$\alpha$ " + SHORT_FACTOR["bm_spr"]),
+    ("Table 9, Bakshi--Gao--Rossi", "9", f"{BGR}|bm_nb", r"$\alpha$ " + SHORT_FACTOR["bm_nb"]),
+    ("", "9", f"{BGR}|bm_spr", r"$\alpha$ " + SHORT_FACTOR["bm_spr"]),
+]
 
 
 def tex_escape(text):
@@ -204,6 +225,34 @@ def all_macros(o):
     return "\n".join(out) + "\n"
 
 
+def paper_comparison_table(comparison):
+    """Paper post-1986 targets beside our estimates (the only like-for-like rows)."""
+    body = []
+    for group, table, key, label in COMPARABLE_ROWS:
+        stats = ("coef", "t_stat") if table == "2" else ("alpha", "t_alpha")
+        values = [num(paper_value(comparison, "post-1986", key, s, col))
+                  for col in ("paper_value", "reproduced_value") for s in stats]
+        body.append(tex_row(group, label, *values))
+    header = (r" & & \multicolumn{2}{c}{Paper, post-1986} & \multicolumn{2}{c}{This replication} \\"
+              "\n" r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}" "\n" + tex_row("", "", "Estimate", "$t$",
+                                                                         "Estimate", "$t$")[:-3])
+    return booktabs("llrrrr", header, body)
+
+
+def median_pct_gap(comparison, sample):
+    """Median absolute percentage gap to nonzero paper values in one paper sample."""
+    rows = comparison.loc[comparison.paper_sample.eq(sample) & comparison.paper_value.ne(0)]
+    return float(((rows.reproduced_value - rows.paper_value).abs() / rows.paper_value.abs()).median() * 100)
+
+
+def comparison_macros(comparison):
+    """Median gap to the paper across the Table 2 and Table 9 comparisons."""
+    return "\n".join([
+        macro("CompMedianGapPost", f"{median_pct_gap(comparison, 'post-1986'):.0f}"),
+        macro("CompMedianGapFull", f"{median_pct_gap(comparison, 'full 1960-2014'):.0f}"),
+    ]) + "\n"
+
+
 def load_outputs():
     """Every generated output the report tables and macros read."""
     ext = OUTPUT_DIR / "extension"
@@ -213,7 +262,9 @@ def load_outputs():
         "validation": pd.read_csv(OUTPUT_DIR / "validation" / "databento_validation.csv"),
         "tolerance": pd.read_csv(OUTPUT_DIR / "replication" / "tolerance_table.csv"),
         "diagnostic": pd.read_csv(OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.csv"),
-        "table1": pd.read_csv(OUTPUT_DIR / "table1_figure1" / "table1_statistics.csv"),
+        "table1": pd.read_csv(OUTPUT_DIR / "table1" / "table1_statistics.csv"),
+        "comparison": pd.concat([pd.read_csv(OUTPUT_DIR / name / "paper_comparison.csv")
+                                 for name in ["table2", "table9"]], ignore_index=True),
         "targets": pd.read_csv(TABLE1_TARGETS),
         "costs": pd.read_csv(ext / "costs_net_returns.csv"),
         "episode": pd.read_csv(ext / "case_study_drawdown.csv"),
@@ -229,7 +280,8 @@ def main():
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     o = load_outputs()
     files = {
-        "report_macros.tex": all_macros(o),
+        "report_macros.tex": all_macros(o) + comparison_macros(o["comparison"]),
+        "paper_comparison_post1986.tex": paper_comparison_table(o["comparison"]),
         "overview_table.tex": overview_table(o["overview"]),
         "validation_table.tex": validation_table(o["validation"]),
         "table1_layout.tex": table1_layout(o["table1"], o["targets"]),

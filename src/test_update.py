@@ -60,7 +60,7 @@ def test_conclusion_states_each_premium_from_its_own_numbers():
 
 def test_real_update_matches_table1_post_publication():
     """The update's since-publication BM numbers equal Table 1's post-publication row."""
-    update, table1 = up.UPDATE_DIR / "update_table.csv", up.TABLE1_FIGURE1_DIR / "table1_statistics.csv"
+    update, table1 = up.UPDATE_DIR / "update_table.csv", up.TABLE1_DIR / "table1_statistics.csv"
     if not (update.exists() and table1.exists()):
         pytest.skip("Run `doit update` first")
     mine = pd.read_csv(update)

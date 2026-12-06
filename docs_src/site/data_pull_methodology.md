@@ -13,7 +13,7 @@ doit futures_pull futures_clean futures_dataset futures_overview
 python -m pytest -q src/test_datastream_futures.py src/test_futures_dataset.py
 ```
 
-`doit table4_table5` and `doit table2_table9` run the pull and cleaning first when needed.
+Every exhibit task (`doit table1`, ... `doit table9`) runs the pull and cleaning first when needed.
 
 | Task | Writes | Used by |
 |---|---|---|

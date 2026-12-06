@@ -1,4 +1,4 @@
-"""Tests for the LaTeX report's generated inputs (report_tables.py).
+"""Tests for the LaTeX report and the generated inputs it reads.
 
 The unit tests run in CI. The consistency checks read the files written by
 ``doit report_tables update`` and skip when they are missing.
@@ -60,3 +60,36 @@ def test_every_input_and_figure_the_report_reads_exists():
     assert paths, "the report includes no generated files"
     missing = [p for p in paths if not (rt.OUTPUT_DIR / p).exists()]
     assert not missing, f"Not built: {missing}"
+
+
+SECTIONS = [REPORT.parent / "table2_table9_section.tex", REPORT.parent / "table4_table5_section.tex"]
+EXHIBIT_MACRO = re.compile(r"\\((?:TabTwo|TabNine|TabFive|Paper|Comp)[A-Za-z]+)")
+MACRO_SOURCES = ["run_table2.py", "run_table9.py", "run_table5.py", "report_tables.py"]
+
+
+def section_macros():
+    """Every exhibit macro the two replication section files cite."""
+    return set().union(*(EXHIBIT_MACRO.findall(path.read_text()) for path in SECTIONS))
+
+
+def test_sections_only_cite_macros_the_code_generates():
+    """Every statistic in the replication sections comes from code, not by hand."""
+    source = "".join((Path(__file__).parent / name).read_text() for name in MACRO_SOURCES)
+    generated = set(re.findall(r'"((?:TabTwo|TabNine|TabFive|Paper|Comp)[A-Za-z]+)"', source))
+    used = section_macros()
+    assert used, "the sections cite no generated macros"
+    assert used <= generated, f"undefined in code: {sorted(used - generated)}"
+
+
+def test_section_macros_are_complete_when_outputs_exist():
+    """After doit, every cited macro is defined, and none is empty or NaN."""
+    files = [rt.OUTPUT_DIR / "table2" / "table2_macros.tex", rt.OUTPUT_DIR / "table9" / "table9_macros.tex",
+             rt.OUTPUT_DIR / "table5" / "table5_macros.tex", rt.REPORT_DIR / "report_macros.tex"]
+    if not all(path.exists() for path in files):
+        pytest.skip("Run `doit table2 table5 table9 report_tables` first")
+    defined = {}
+    for path in files:
+        defined.update(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", path.read_text()))
+    used = section_macros()
+    assert used <= set(defined), f"missing: {sorted(used - set(defined))}"
+    assert not [k for k in used if not defined[k] or "nan" in defined[k].lower()]

@@ -5,7 +5,8 @@ tolerance. Two kinds of paper numbers exist:
 
 * **Post-1986 values**, for the same sample as ours (1986-2014): Table 1's
   portfolio means (2017 manuscript, ``data_manual/paper_table1_post1986.csv``),
-  Table 2 model (7) and the Table 9 alphas (``run_table2_table9.paper_targets``).
+  Table 2 model (7) and the Table 9 alphas (``paper_targets`` in ``run_table2``
+  and ``run_table9``).
   A point estimate passes if it lies within ``SE_MULTIPLE`` of the paper's own
   standard errors (SE = paper value / paper t), the paper's 95% band, **and** has
   the same statistical significance as the paper's (|t| >= ``T_SIGNIFICANT``):
@@ -22,8 +23,10 @@ is the conventional 95% band, applied to every statistic alike; cells outside it
 are reported as known differences, not loosened. ``test_replication_tolerance``
 asserts it.
 
-Outputs in ``OUTPUT_DIR/replication``: ``tolerance_table.csv``, ``.tex``, and a
-generated ``results.md``.
+Outputs in ``OUTPUT_DIR/replication``: ``tolerance_table.csv``, ``.tex``, a
+generated ``results.md``, and ``cross_checks.csv``: the exhibits that build the
+same portfolio must agree (the Table 9 factors and the Table 5 High4-Low4
+futures returns, which come from separate code).
 """
 
 
@@ -92,8 +95,8 @@ def paired(comparison, value_stat, t_stat):
     return both.reset_index()
 
 
-def table2_table9_comparison(comparison):
-    """Table 2 model (7) and Table 9 alphas, post-1986, from the regressions output."""
+def post_1986_comparison(comparison):
+    """Table 2 model (7) and Table 9 alphas, post-1986, from their paper comparisons."""
     post = comparison.loc[comparison.paper_sample.eq("post-1986")]
     frames = []
     for table, value_stat, t_stat, label in [(2, "coef", "t_stat", "coefficient"),
@@ -113,7 +116,7 @@ def table2_table9_comparison(comparison):
     return pd.concat(frames, ignore_index=True)
 
 
-def table4_table5_comparison(comparison):
+def full_sample_comparison(comparison):
     """Tables 4 and 5: the paper reports 1960-2014 only, so signs are compared."""
     rows = comparison.assign(key=comparison.table.astype(str) + "|" + comparison.block
                              + "|" + comparison.metric)
@@ -131,13 +134,19 @@ def table4_table5_comparison(comparison):
     })
 
 
+def read_comparisons(output_dir, exhibits):
+    """The ``paper_comparison.csv`` files of several exhibits, stacked in order."""
+    return pd.concat([pd.read_csv(output_dir / name / "paper_comparison.csv") for name in exhibits],
+                     ignore_index=True)
+
+
 def build_comparison(output_dir=OUTPUT_DIR, table1_targets=TABLE1_TARGETS):
     """Every comparison with the paper, judged under the stated tolerance."""
     frames = [
-        table1_comparison(pd.read_csv(output_dir / "table1_figure1" / "table1_statistics.csv"),
+        table1_comparison(pd.read_csv(output_dir / "table1" / "table1_statistics.csv"),
                           pd.read_csv(table1_targets)),
-        table2_table9_comparison(pd.read_csv(output_dir / "table2_table9" / "paper_comparison.csv")),
-        table4_table5_comparison(pd.read_csv(output_dir / "table4_table5" / "paper_comparison.csv")),
+        post_1986_comparison(read_comparisons(output_dir, ["table2", "table9"])),
+        full_sample_comparison(read_comparisons(output_dir, ["table4", "table5"])),
     ]
     return judge(pd.concat(frames, ignore_index=True))
 
@@ -182,9 +191,32 @@ def summary_text(frame):
     ])
 
 
+def cross_checks(output_dir=OUTPUT_DIR):
+    """Table 9 factors against the Table 5 High4-Low4 futures returns, month by month."""
+    # round_trip parsing reads back exactly the floats each exhibit wrote.
+    factors = pd.read_csv(output_dir / "table9" / "factors_monthly.csv", float_precision="round_trip")
+    table5 = pd.read_csv(output_dir / "table5" / "table5_monthly.csv", float_precision="round_trip")
+    rows = []
+    for signal, factor in [("bm12", "bm_nb"), ("basis", "basis_nb"), ("momentum", "mom_nb")]:
+        t5_hl = table5.loc[table5.signal.eq(signal) & table5.portfolio.eq("High4-Low4")
+                           & table5.metric.eq("futures"), ["holding_month", "value"]]
+        mine = factors[["holding_month", factor]].assign(holding_month=factors.holding_month.astype(str))
+        merged = mine.merge(t5_hl, on="holding_month").dropna()
+        differs = merged.loc[(merged[factor] - merged.value).abs() > 1e-12]
+        rows.append({
+            "check": f"Table 9 factor {factor} vs Table 5 {signal} High4-Low4 futures",
+            "matched_obs": len(merged),
+            "max_abs_difference": float((merged[factor] - merged.value).abs().max()),
+            "availability_mismatches": len(differs),
+            "mismatch_rows": "; ".join(f"holding {m}" for m in differs.holding_month),
+        })
+    return pd.DataFrame(rows)
+
+
 def main():
-    """Write the comparison table, its LaTeX version and the summary."""
+    """Write the comparison table, its LaTeX version, the summary and the cross-checks."""
     REPLICATION_DIR.mkdir(parents=True, exist_ok=True)
+    cross_checks().to_csv(REPLICATION_DIR / "cross_checks.csv", index=False)
     frame = build_comparison()
     frame.to_csv(REPLICATION_DIR / "tolerance_table.csv", index=False)
     (REPLICATION_DIR / "tolerance_table.tex").write_text(latex_table(frame))

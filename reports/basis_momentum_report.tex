@@ -3,8 +3,9 @@
 % Every number is a macro written by the pipeline:
 %   _output/report/report_macros.tex        (src/report_tables.py)
 %   _output/update/update_macros.tex        (src/run_update.py)
-%   _output/table2_table9/results_macros.tex  (src/table2_table9_latex.py, via the section file)
-%   _output/table4_table5/results_macros.tex        (src/run_table4_table5.py, via the section file)
+%   _output/table2/table2_macros.tex        (src/run_table2.py, via the section file)
+%   _output/table9/table9_macros.tex        (src/run_table9.py, via the section file)
+%   _output/table5/table5_macros.tex        (src/run_table5.py, via the section file)
 \newcommand*{\PathToOutput}{../_output}%
 \documentclass[11pt]{article}
 \usepackage{my_article_header}
@@ -187,7 +188,7 @@ and momentum; the basis spreading return is the one cell that differs.}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.75\textwidth]{\PathToOutput/table1_figure1/figure1_all_historical.png}
+\includegraphics[width=0.75\textwidth]{\PathToOutput/figure1/figure1_all_historical.png}
 \caption{Cumulative returns of the basis-momentum, basis and momentum High4-minus-Low4
 strategies, 1986--2014 (Figure 1). Basis is reversed (long low basis). Basis-momentum
 grows steadily in both nearby and spreading returns; in spreading returns, basis and

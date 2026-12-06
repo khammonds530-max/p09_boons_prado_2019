@@ -15,8 +15,15 @@ import pandas as pd
 
 import extension_analysis as ext
 from analysis_config import EXTENSION_DIR
-from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
-from table1_figure1 import signals_and_outcomes
+from build_futures_dataset import load
+from data_config import (
+    PANEL_FILE,
+    RETURNS_FILE,
+    SIGNALS_FILE,
+    UNIVERSE_FILE,
+    clean_path,
+)
+from table1 import signals_and_outcomes
 
 OUTPUT_DIR = EXTENSION_DIR
 
@@ -38,10 +45,8 @@ def style(ax):
 
 
 def load_inputs():
-    """Shared panel and returns with monthly periods restored."""
-    panel = pd.read_parquet(PANEL_FILE)
-    returns = pd.read_parquet(RETURNS_FILE)
-    return panel, returns
+    """The shared futures panel, returns and signals."""
+    return load(PANEL_FILE), load(RETURNS_FILE), load(SIGNALS_FILE)
 
 
 def plot_monitor(ls, rolling, path):
@@ -228,8 +233,8 @@ def summary_text(positions, tracking, grid, robust, last, episode, contributions
 def main():
     """Compute every extension table and figure."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    panel, returns = load_inputs()
-    combined = signals_and_outcomes(returns, panel)
+    panel, returns, signals = load_inputs()
+    combined = signals_and_outcomes(signals, returns)
     monthly, memberships = ext.portfolios(combined)
     ls = ext.long_short(monthly)
     ls = ls.loc[ls.index >= ext.PAPER_SAMPLE[0]]

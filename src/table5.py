@@ -1,4 +1,8 @@
-"""Pure, auditable calculations for Tables 4 / IA.XI and 5 / IA.XV.
+"""Table 5 (IA.XV): basis-momentum returns decomposed into spot and roll.
+
+Pure, auditable calculations. Each commodity's first-nearby return is split as
+futures = spot + roll + spot x roll (``decomposition``), then the components
+are averaged within the High4/Mid/Low4 portfolios (``table5_series``).
 
 All rows are labelled by formation month: monthly_return at t is the
 same-contract return t -> t+1, as in the shared futures dataset. Sorts use information
@@ -9,7 +13,7 @@ we never replace it with the next best asset after observing outcomes.
 import numpy as np
 import pandas as pd
 
-from analysis_config import IDENTITY_ATOL, OVERLAP_MODE
+from analysis_config import IDENTITY_ATOL
 from portfolio_sorts import portfolio_mean, sort_members
 
 
@@ -101,93 +105,6 @@ def decomposition(raw, panel, returns):
             "cross_term",
         ]
     ]
-
-
-def overlap_count(reference, alternative, mode="same_side"):
-    """Count same-side agreement or unsigned overlap among the eight extremes."""
-    if mode == "same_side":
-        return sum(
-            len(set(reference[side]) & set(alternative[side]))
-            for side in ["High4", "Low4"]
-        )
-    if mode == "union":
-        return len(
-            set(reference["High4"] + reference["Low4"])
-            & set(alternative["High4"] + alternative["Low4"])
-        )
-    raise ValueError(f"Unknown overlap convention: {mode}")
-
-
-def table4_series(signals, returns):
-    """Build the exact five row blocks and four columns in the supplied table."""
-    wide = (
-        returns.assign(month=pd.PeriodIndex(returns.month, freq="M"))
-        .pivot(
-            index=["commodity", "month"], columns="nearby_rank", values="monthly_return"
-        )
-        .reindex(columns=[1, 2, 3, 4])
-    )
-    outcomes = pd.DataFrame(
-        {
-            "R2": wide[2],
-            "R2-R3": wide[2] - wide[3],
-            "R3": wide[3],
-            "R3-R4": wide[3] - wide[4],
-        }
-    ).reset_index()
-    merged = signals.merge(
-        outcomes, on=["commodity", "month"], how="left", validate="one_to_one"
-    )
-    records, memberships = [], []
-    for month, group in merged.groupby("month"):
-        # Common, formation-time signal universe for comparable maturity sorts.
-        group = group.dropna(subset=["bm12", "bm23", "bm34"])
-        sorts = {s: sort_members(group, s) for s in ["bm12", "bm23", "bm34"]}
-        if sorts["bm12"] is None:
-            continue
-        for signal, columns in [
-            ("bm12", ["R2", "R2-R3", "R3", "R3-R4"]),
-            ("bm23", ["R2", "R2-R3"]),
-            ("bm34", ["R3", "R3-R4"]),
-        ]:
-            members = sorts[signal]
-            same = overlap_count(sorts["bm12"], members, "same_side")
-            union = overlap_count(sorts["bm12"], members, "union")
-            for side in ["High4", "Low4"]:
-                memberships.extend(
-                    {
-                        "month": str(month),
-                        "signal": signal,
-                        "side": side,
-                        "commodity": c,
-                    }
-                    for c in members[side]
-                )
-            for column in columns:
-                values = group.set_index("commodity")[column]
-                value = portfolio_mean(values, members["High4"]) - portfolio_mean(
-                    values, members["Low4"]
-                )
-                base = {
-                    "month": str(month),
-                    "holding_month": str(month + 1),
-                    "metric": column,
-                    "value": value,
-                    "eligible_commodities": len(group),
-                    "overlap_same_side": same,
-                    "overlap_union": union,
-                }
-                records.append(dict(**base, block=signal))
-                if (
-                    signal != "bm12"
-                    and (same if OVERLAP_MODE == "same_side" else union) <= 3
-                ):
-                    records.append(dict(**base, block=f"{signal}|bm12"))
-                if signal != "bm12" and union <= 3:
-                    records.append(
-                        dict(**base, block=f"{signal}|bm12_union_sensitivity")
-                    )
-    return pd.DataFrame(records), pd.DataFrame(memberships)
 
 
 def table5_series(signals, components):

@@ -1,9 +1,8 @@
-"""Build Table 1 and Figure 1: portfolio statistics, tables and the cumulative-return figure.
+"""Build Figure 1: cumulative returns of the Table 1 High4-minus-Low4 portfolios.
 
-Reads the shared monthly panel and returns, forms the basis-momentum, basis and
-momentum sorts with ``table1_figure1``, and writes to ``TABLE1_FIGURE1_DIR``:
-monthly portfolio returns, memberships, statistics by sample period, Table 1
-(CSV, HTML, LaTeX), the High4-minus-Low4 factor returns and Figure 1.
+Reads the monthly portfolio returns written by ``run_table1.py``, so the
+figure plots exactly the portfolios in Table 1, over the paper's sample, and
+writes ``FIGURE1_DIR/figure1_all_historical.png``.
 """
 
 import matplotlib
@@ -13,17 +12,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from analysis_config import TABLE1_FIGURE1_DIR as OUTPUT_DIR
-from data_config import PANEL_FILE, RETURNS_FILE
-from table1_figure1 import (
-    SIGNAL_LABELS,
-    SIGNALS,
-    export_factors,
-    format_table1,
-    period_stats,
-    portfolio_series,
-    select_period,
-)
+from analysis_config import FIGURE1_DIR as OUTPUT_DIR
+from analysis_config import SAMPLE_END, SAMPLE_START, TABLE1_DIR
+from table1 import SIGNAL_LABELS, SIGNALS, select_period
+
+TABLE1_RETURNS = TABLE1_DIR / "monthly_portfolio_returns.csv"
 
 
 def plot_figure1(monthly, start, end, filename):
@@ -137,93 +130,16 @@ def plot_figure1(monthly, start, end, filename):
 
     plt.close(fig)
 
+
 def main():
-
+    """Plot Figure 1 from Table 1's monthly portfolio returns."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    returns = pd.read_parquet(RETURNS_FILE)
-    panel = pd.read_parquet(PANEL_FILE)
-
-    print("Loaded futures data.")
-
-    monthly, memberships = portfolio_series(
-        returns, panel
-    )
-
-    if monthly.empty:
-        raise ValueError("No portfolios could be formed.")
-
-    monthly = select_period(monthly, "1986-01")
-    memberships = select_period(memberships, "1986-01")
-
-    monthly.to_csv(
-        OUTPUT_DIR / "monthly_portfolio_returns.csv",
-        index=False,
-    )
-
-    memberships.to_csv(
-        OUTPUT_DIR / "table1_memberships.csv",
-        index=False,
-    )
-
-    stats = period_stats(monthly)
-
-    stats.to_csv(
-        OUTPUT_DIR / "table1_statistics.csv",
-        index=False,
-    )
-
-    table1 = format_table1(stats)
-
-    table1.to_csv(
-        OUTPUT_DIR / "table1.csv",
-        index=False,
-    )
-
-    table1.round(3).to_html(
-        OUTPUT_DIR / "table1.html",
-        index=False,
-    )
-    
-    table1.to_latex(
-        OUTPUT_DIR / "table1.tex",
-        index=False,
-        float_format="%.3f",
-        escape=True,
-    )
-
-    plot_figure1(
-        monthly,
-        start="1986-01",
-        end="2014-02",
-        filename=OUTPUT_DIR / "figure1_all_historical.png",
-    )
-
-    factors = export_factors(monthly)
-
-    factors.to_csv(
-        OUTPUT_DIR / "high4_low4.csv",
-        index=False,
-    )
-
-    print("\nHistorical High4-Low4 results:")
-
-    print(
-        stats.loc[
-            (stats["period"] == "historical")
-            & (stats["portfolio"] == "High4-Low4"),
-            [
-                "metric",
-                "signal",
-                "avg_ret",
-                "t_stat",
-                "sharpe",
-                "n_months",
-            ],
-        ].to_string(index=False)
-    )
-
-    print(f"\nResults saved to {OUTPUT_DIR}")
+    # round_trip parsing reads back exactly the floats Table 1 wrote.
+    monthly = pd.read_csv(TABLE1_RETURNS, dtype={"month": str, "holding_month": str},
+                          float_precision="round_trip")
+    filename = OUTPUT_DIR / "figure1_all_historical.png"
+    plot_figure1(monthly, start=SAMPLE_START, end=SAMPLE_END, filename=filename)
+    print(f"Saved {filename}")
 
 
 if __name__ == "__main__":
