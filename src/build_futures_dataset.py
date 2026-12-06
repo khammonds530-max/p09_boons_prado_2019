@@ -1,6 +1,6 @@
 """Build the futures panel, returns and signals for every commodity and month.
 
-Runs Kayla's builders on the clean Datastream files of
+Runs the shared panel, return and signal builders on the clean Datastream files of
 ``clean_datastream_futures.py``:
 
 * ``build_futures_panel``      -> month-end four-nearby panel (contracts that
@@ -8,14 +8,15 @@ Runs Kayla's builders on the clean Datastream files of
 * ``build_monthly_returns``    -> same-contract returns, labelled by formation
   month (the paper's Equation (1));
 * ``calculate_basis``, ``calculate_momentum``, ``calculate_basis_momentum``
-  -> B_t = F2/F1 - 1, M_t, and BM_t = prod(1+R1) - prod(1+R2) over 12 months.
+  -> B_t = F2/F1 - 1, M_t, and BM_t = prod(1+R1) - prod(1+R2) over 12 months;
+  ``maturity_signals`` -> bm23 and bm34, basis-momentum between the second
+  and third and the third and fourth nearby contracts (Table 4).
 
 The files cover everything the clean data cover, through ``END_DATE`` of
 ``settings.py``; the replication exhibits restrict themselves to the paper's
-sample. They are written to ``DATA_DIR/futures`` (see ``datastream_config``)
-and read by the dashboard, the commodity overview and the coverage plot.
-``build_regression_data.py`` uses ``panel_and_returns`` from here, so the
-regressions and these files apply the same rules.
+sample. They are written to ``DATA_DIR/futures`` (see ``data_config``)
+and every exhibit reads them (``load``), so all tables and figures use the
+same panel, returns and signals.
 """
 
 import numpy as np
@@ -27,24 +28,27 @@ from build_futures_signals import (
     calculate_basis,
     calculate_basis_momentum,
     calculate_momentum,
+    maturity_signals,
 )
-from datastream_config import (
+from data_config import (
     CLEAN_DIR,
     PANEL_FILE,
     RETURNS_FILE,
     SIGNALS_FILE,
-    UNIVERSE_FILE,
     clean_path,
+    load_universe,
 )
 
 SIGNAL_COLUMNS = ["basis", "momentum", "basis_momentum"]
+MATURITY_COLUMNS = ["bm23", "bm34"]
+PERIOD_COLUMNS = ["month", "contract_month", "next_month"]
 
 
 def panel_and_returns(raw, commodity, ticker):
-    """Kayla's panel and same-contract returns for one commodity's clean file.
+    """The shared panel and same-contract returns for one commodity's clean file.
 
     A return whose start or end price is not positive is set to missing: a
-    simple return is not defined there (Part 4 applies the same rule).
+    simple return is not defined there (Tables 4/5 applies the same rule).
     """
     panel = build_futures_panel(raw)
     panel["commodity"], panel["ticker"] = commodity, ticker
@@ -60,7 +64,8 @@ def signals_from_returns(returns):
     """Basis, momentum and basis-momentum, one row per commodity-month.
 
     An outer merge keeps a month even when a signal is missing (momentum needs
-    12 months of history, so the first year of each commodity has none).
+    12 months of history, so the first year of each commodity has none). The
+    farther-maturity bm23 and bm34 are added on the same rows.
     """
     frames = [calculate_basis(returns), calculate_momentum(returns),
               calculate_basis_momentum(returns)]
@@ -70,14 +75,16 @@ def signals_from_returns(returns):
     for frame in frames[1:]:
         signals = signals.merge(frame, on=["commodity", "month"], how="outer",
                                 validate="one_to_one")
-    return signals[["commodity", "month", *SIGNAL_COLUMNS]].sort_values(
+    signals = signals.merge(maturity_signals(returns)[["commodity", "month", *MATURITY_COLUMNS]],
+                            on=["commodity", "month"], how="left", validate="one_to_one")
+    return signals[["commodity", "month", *SIGNAL_COLUMNS, *MATURITY_COLUMNS]].sort_values(
         ["commodity", "month"]).reset_index(drop=True)
 
 
-def build_dataset(universe_file=UNIVERSE_FILE, clean_dir=CLEAN_DIR):
+def build_dataset(clean_dir=CLEAN_DIR):
     """Panel, returns and signals for the 21-commodity universe."""
     panels, returns = [], []
-    for row in pd.read_csv(universe_file).itertuples(index=False):
+    for row in load_universe().itertuples(index=False):
         path = clean_path(row.ticker, clean_dir)
         if not path.exists():
             raise FileNotFoundError(
@@ -103,6 +110,15 @@ def to_parquet(frame, path):
             frame[column] = frame[column].astype(str)
     path.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(path, index=False)
+
+
+def load(path):
+    """Read a file written by ``to_parquet``, restoring the monthly periods."""
+    frame = pd.read_parquet(path)
+    for column in PERIOD_COLUMNS:
+        if column in frame.columns:
+            frame[column] = pd.PeriodIndex(frame[column], freq="M")
+    return frame
 
 
 def main():

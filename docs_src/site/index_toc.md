@@ -4,8 +4,8 @@
 
 project_overview
 data_pull_methodology
-part4_methodology
-part4_verification
-regressions_methodology
+table1_figure1_methodology
+table2_table9_methodology
+table4_table5_methodology
 extension_methodology
 ```

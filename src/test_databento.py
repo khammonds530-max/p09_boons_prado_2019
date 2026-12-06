@@ -13,13 +13,13 @@ import clean_databento_futures as cdb
 import combine_futures_sources as comb
 import pull_databento_futures as pdb
 import validate_databento as val
-from datastream_config import (
+from data_config import (
     CLEAN_DIR,
     DATASTREAM_CLEAN_DIR,
     SOURCES_FILE,
-    UNIVERSE_FILE,
     clean_path,
     load_series_map,
+    load_universe,
 )
 
 # ---------------------------------------------------------------------------
@@ -347,7 +347,7 @@ def test_combined_files_switch_once_and_never_overlap():
     """Datastream rows end where Databento rows begin, for every commodity."""
     need(SOURCES_FILE)
     sources = pd.read_csv(SOURCES_FILE)
-    universe = pd.read_csv(UNIVERSE_FILE)
+    universe = load_universe()
     assert len(sources) == len(universe)
     for row in sources.itertuples(index=False):
         combined = pd.read_parquet(clean_path(row.ticker, CLEAN_DIR))

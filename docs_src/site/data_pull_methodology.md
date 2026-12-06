@@ -13,13 +13,13 @@ doit futures_pull futures_clean futures_dataset futures_overview
 python -m pytest -q src/test_datastream_futures.py src/test_futures_dataset.py
 ```
 
-`doit part4` and `doit regressions` run the pull and cleaning first when needed.
+Every exhibit task (`doit table1`, ... `doit table9`) runs the pull and cleaning first when needed.
 
 | Task | Writes | Used by |
 |---|---|---|
 | `futures_pull` | `_data/futures/raw/`, `source_manifest.json` | `futures_clean` |
 | `futures_clean` | `_data/futures/clean/`, `coverage.csv` | everything below |
-| `futures_dataset` | Kayla's panel, returns and signals, all months through `END_DATE` (`_data/futures/futures_*.parquet`) | dashboard, `futures_overview` |
+| `futures_dataset` | the shared panel, returns and signals, all months through `END_DATE` (`_data/futures/futures_*.parquet`) | dashboard, `futures_overview` |
 | `futures_overview` | `_output/commodity_overview.csv` (paper sample), `_output/futures_data_coverage.png` | report |
 | `part4`, `regressions` | Tables 4/5 and 2/9 (paper sample) | report |
 

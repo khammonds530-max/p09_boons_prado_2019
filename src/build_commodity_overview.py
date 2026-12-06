@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from datastream_config import RETURNS_FILE
+from data_config import RETURNS_FILE
 from settings import PAPER_END_DATE, config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

@@ -24,14 +24,14 @@ commodity), ``databento_exceptions.csv`` (every comparison outside tolerance),
 ``databento_validation.png`` and a generated ``results.md``.
 """
 
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from analysis_config import VALIDATION_DIR
 from build_futures_dataset import panel_and_returns
 from combine_futures_sources import unit_factor
-from datastream_config import (
+from data_config import (
     DATABENTO_CLEAN_DIR,
     DATASTREAM_CLEAN_DIR,
     clean_path,
@@ -39,9 +39,8 @@ from datastream_config import (
     load_series_map,
 )
 from pull_databento_futures import FIRST_MONTH, databento_roots
-from settings import config
 
-OUTPUT_DIR = Path(config("OUTPUT_DIR")) / "validation"
+OUTPUT_DIR = VALIDATION_DIR
 
 # Tolerances, fixed in advance.
 PRICE_TOLERANCE = 5e-4         # relative difference in a month-end settlement

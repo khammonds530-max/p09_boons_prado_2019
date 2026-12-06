@@ -14,7 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from datastream_config import SIGNALS_FILE
+from data_config import SIGNALS_FILE
 from settings import config
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))

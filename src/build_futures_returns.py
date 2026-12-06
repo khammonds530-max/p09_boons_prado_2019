@@ -1,4 +1,4 @@
-"""Calculate same-contract monthly futures returns from WRDS data."""
+"""Same-contract monthly futures returns, and the next-month returns the exhibits predict."""
 
 import pandas as pd
 
@@ -66,3 +66,12 @@ def build_monthly_returns(raw, panel):
     ).where(valid_next_price)
 
     return result
+
+
+def next_month_returns(returns):
+    """Nearby (R1) and spreading (R1 - R2) returns from t to t+1, labelled by t."""
+    wide = returns.pivot(
+        index=["commodity", "month"], columns="nearby_rank", values="monthly_return"
+    ).reindex(columns=[1, 2, 3, 4])
+    out = pd.DataFrame({"ret_nb": wide[1], "ret_spr": wide[1] - wide[2]})
+    return out.reset_index()

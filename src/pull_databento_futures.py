@@ -40,7 +40,7 @@ from datetime import UTC, datetime
 
 import pandas as pd
 
-from datastream_config import (
+from data_config import (
     DATABENTO_DEFINITIONS_FILE,
     DATABENTO_DIR,
     DATABENTO_MANIFEST_FILE,

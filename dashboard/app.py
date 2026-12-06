@@ -28,10 +28,11 @@ st.set_page_config(
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import extension_analysis as ext
-from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
-from part2_analysis import signals_and_outcomes
-from part4_config import N_EXTREME
-from settings import END_DATE, config
+from analysis_config import EXTENSION_DIR, N_EXTREME
+from build_futures_dataset import load
+from data_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
+from settings import END_DATE
+from table1 import signals_and_outcomes
 
 # Reference palette (categorical slots 1-2), used by every chart that has legs.
 EXT_COLORS = {"nearby": "#2a78d6", "spreading": "#eb6834"}
@@ -493,7 +494,7 @@ with tab4:
 # (outputs of `doit extension`; see README "Extension")
 # --------------------------------------------------
 
-EXT_DIR = Path(config("OUTPUT_DIR")) / "extension"
+EXT_DIR = EXTENSION_DIR
 EXT_FILES = [
     "monitor_current_positions", "monitor_tracking", "monitor_rolling",
     "monitor_long_short", "costs_turnover", "costs_net_returns",
@@ -513,13 +514,13 @@ def load_extension():
 
 @st.cache_data
 def load_combined():
-    """Formation-month signals and next-month outcomes (Part 2's input)."""
-    return signals_and_outcomes(pd.read_parquet(RETURNS_FILE), pd.read_parquet(PANEL_FILE))
+    """Formation-month signals and next-month outcomes (Table 1's input)."""
+    return signals_and_outcomes(load(SIGNALS_FILE), load(RETURNS_FILE))
 
 
 def event_lines(fig):
     """Mark the end of the paper's sample and the publication date."""
-    for month, text in [(ext.PAPER_SAMPLE[1], "Paper sample ends"), ("2019-02", "Published")]:
+    for month, text in [(ext.PAPER_SAMPLE[1], "Paper sample ends"), (ext.PUBLISHED, "Published")]:
         x = pd.Period(month, freq="M").to_timestamp(how="end")
         fig.add_vline(x=x, line_dash="dash", line_color="#898781")
         fig.add_annotation(x=x, y=1, yref="paper", text=text, showarrow=False,

@@ -25,14 +25,14 @@ import math
 
 import pandas as pd
 
-from datastream_config import (
+from data_config import (
     CLEAN_DIR,
     DATABENTO_CLEAN_DIR,
     DATASTREAM_CLEAN_DIR,
     SOURCES_FILE,
-    UNIVERSE_FILE,
     clean_path,
     complete_month,
+    load_universe,
 )
 
 
@@ -102,7 +102,7 @@ def main():
     """Write the combined clean file of every commodity and the sources table."""
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
     rows = []
-    for commodity in pd.read_csv(UNIVERSE_FILE).itertuples(index=False):
+    for commodity in load_universe().itertuples(index=False):
         datastream = pd.read_parquet(clean_path(commodity.ticker, DATASTREAM_CLEAN_DIR))
         db_file = clean_path(commodity.ticker, DATABENTO_CLEAN_DIR)
         databento = pd.read_parquet(db_file) if db_file.exists() else None

@@ -6,7 +6,6 @@ clean per-commodity files (for open interest), runs the analysis in
 to ``OUTPUT_DIR/extension``. The dashboard reads these files.
 """
 
-from pathlib import Path
 
 import matplotlib
 
@@ -15,11 +14,18 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 import extension_analysis as ext
-from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
-from part2_analysis import signals_and_outcomes
-from settings import config
+from analysis_config import EXTENSION_DIR
+from build_futures_dataset import load
+from data_config import (
+    PANEL_FILE,
+    RETURNS_FILE,
+    SIGNALS_FILE,
+    clean_path,
+    load_universe,
+)
+from table1 import signals_and_outcomes
 
-OUTPUT_DIR = Path(config("OUTPUT_DIR")) / "extension"
+OUTPUT_DIR = EXTENSION_DIR
 
 # Reference palette (categorical slots 1-2, fixed order) and chart ink.
 COLORS = {"nearby": "#2a78d6", "spreading": "#eb6834"}
@@ -39,10 +45,8 @@ def style(ax):
 
 
 def load_inputs():
-    """Shared panel and returns with monthly periods restored."""
-    panel = pd.read_parquet(PANEL_FILE)
-    returns = pd.read_parquet(RETURNS_FILE)
-    return panel, returns
+    """The shared futures panel, returns and signals."""
+    return load(PANEL_FILE), load(RETURNS_FILE), load(SIGNALS_FILE)
 
 
 def plot_monitor(ls, rolling, path):
@@ -60,13 +64,13 @@ def plot_monitor(ls, rolling, path):
         axes[1].plot(r_dates, r.t_stat, color=COLORS[metric], linewidth=2, label=LABELS[metric])
     for ax in axes:
         style(ax)
-        for month in [ext.PAPER_SAMPLE[1], "2019-02"]:
+        for month in [ext.PAPER_SAMPLE[1], ext.PUBLISHED]:
             x = pd.Period(month, freq="M").to_timestamp(how="end")
             ax.axvline(x, color=MUTED, linewidth=1, linestyle="--")
         ax.legend(frameon=False, fontsize=9, loc="upper left")
     ymax = axes[0].get_ylim()[1]
     for month, text, dx, ha in [(ext.PAPER_SAMPLE[1], "Paper sample ends", -4, "right"),
-                                ("2019-02", "Published", 4, "left")]:
+                                (ext.PUBLISHED, "Published", 4, "left")]:
         x = pd.Period(month, freq="M").to_timestamp(how="end")
         axes[0].annotate(text, (x, ymax), xytext=(dx, -12), textcoords="offset points",
                          color=MUTED, fontsize=8, ha=ha)
@@ -229,8 +233,8 @@ def summary_text(positions, tracking, grid, robust, last, episode, contributions
 def main():
     """Compute every extension table and figure."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    panel, returns = load_inputs()
-    combined = signals_and_outcomes(returns, panel)
+    panel, returns, signals = load_inputs()
+    combined = signals_and_outcomes(signals, returns)
     monthly, memberships = ext.portfolios(combined)
     ls = ext.long_short(monthly)
     ls = ls.loc[ls.index >= ext.PAPER_SAMPLE[0]]
@@ -257,7 +261,7 @@ def main():
     trades = pd.concat(trades_all, ignore_index=True)
 
     # Robustness
-    universe = pd.read_csv(UNIVERSE_FILE)
+    universe = load_universe()
     clean = {r.commodity: pd.read_parquet(clean_path(r.ticker)) for r in universe.itertuples()}
     liquidity = ext.median_total_open_interest(clean)
     thin = liquidity.index[: ext.N_THIN_MARKETS].tolist()

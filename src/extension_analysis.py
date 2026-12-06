@@ -2,7 +2,7 @@
 
 The paper shows that basis-momentum sorts earned large gross returns through
 February 2014. This module answers three questions a user of the signal would
-ask next, using the exact Table 1 sorts from ``part2_analysis``:
+ask next, using the exact Table 1 sorts from ``table1``:
 
 * **Monitor.** Which commodities does the signal hold this month, and is the
   strategy still working after the paper's sample and after publication?
@@ -18,14 +18,16 @@ Every function here is pure: it takes data frames and returns data frames.
 import numpy as np
 import pandas as pd
 
-from part2_analysis import portfolios_from_combined
-from part4_analysis import summarize
+from analysis_config import PAPER_WINDOW as PAPER_SAMPLE
 
-# Holding-month windows, consistent with Part 2's PERIODS: the paper's own
-# post-1986 column ends in 2014-02 and the paper was published in February 2019.
-PAPER_SAMPLE = ("1986-02", "2014-02")
-POST_SAMPLE_START = "2014-03"
-POST_PUBLICATION_START = "2019-03"
+# Sample windows come from analysis_config, shared with Table 1 and the update.
+from analysis_config import (  # noqa: F401 (re-exported to run_extension and the dashboard)
+    POST_PUBLICATION_START,
+    POST_SAMPLE_START,
+    PUBLISHED,
+)
+from portfolio_sorts import summarize
+from table1 import portfolios_from_combined
 
 ROLLING_MONTHS = 60
 COST_GRID_BPS = [0, 2, 5, 10, 20, 50]
@@ -57,7 +59,7 @@ def portfolios(combined, exclude=(), start=None, end=None):
     """Table 1 sorts on ``combined`` without the ``exclude`` commodities.
 
     ``start``/``end`` restrict formation months, so a user-chosen window never
-    uses signals from outside it. Returns Part 2's (monthly, memberships).
+    uses signals from outside it. Returns Table 1's (monthly, memberships).
     """
     frame = combined.loc[~combined.commodity.isin(list(exclude))]
     month = pd.PeriodIndex(frame.month, freq="M")
@@ -87,7 +89,7 @@ def window(frame, start=None, end=None, column="holding_month"):
 
 
 def stats_by_period(monthly, periods, keys=("signal", "metric", "portfolio")):
-    """Part 4's annualized statistics for each named (start, end) window."""
+    """the Table 4/5 annualized statistics for each named (start, end) window."""
     tables = []
     for name, (start, end) in periods.items():
         sample = window(monthly, start, end)
