@@ -44,7 +44,7 @@ momentum in model~(7). Momentum is subsumed; unlike in the paper, the basis
 keeps a positive coefficient. Returns are in percent per month and
 characteristics are decimals; $t$ statistics in parentheses are clustered by
 month; $R^2$ includes the fixed effects.}
-\input{../_output/regressions/table2.tex}
+\begin{adjustbox}{max width=\textwidth}\input{../_output/regressions/table2.tex}\end{adjustbox}
 \end{table}
 
 Panel~C splits basis-momentum into its parts. First- and second-nearby
@@ -69,7 +69,7 @@ where the coefficient sum is small but precisely estimated. Curvature, not the
 change in slope, carries the nearby predictability. Both fixed effects are
 included; $t$ statistics in parentheses are clustered by month. The paper
 reports this panel for its full sample only.}
-\input{../_output/regressions/table2_panel_c.tex}
+\begin{adjustbox}{max width=\textwidth}\input{../_output/regressions/table2_panel_c.tex}\end{adjustbox}
 \end{table}
 
 \subsection{Spanning tests against benchmark commodity factors}
@@ -100,7 +100,7 @@ volatility similar to the basis and momentum factors; the spreading
 basis-momentum factor has a much smaller mean but also a much smaller
 standard deviation. Means and standard deviations are annualized percentages
 of monthly High4-minus-Low4 returns; kurtosis is raw (not excess).}
-\input{../_output/regressions/table9_panel_a.tex}
+\begin{adjustbox}{max width=\textwidth}\input{../_output/regressions/table9_panel_a.tex}\end{adjustbox}
 \end{table}
 
 \begin{table}[htbp]
@@ -110,7 +110,7 @@ the basis factor and positively with momentum, but far from collinear with
 either, which leaves room for it to carry distinct pricing information.
 Superscripts \textit{nb} and \textit{spr} denote nearby and spreading legs;
 $H4$ and $L4$ denote the High4 and Low4 basis spreading portfolios.}
-\input{../_output/regressions/table9_correlations.tex}
+\begin{adjustbox}{max width=\textwidth}\input{../_output/regressions/table9_correlations.tex}\end{adjustbox}
 \end{table}
 
 \begin{table}[htbp]
@@ -121,7 +121,7 @@ zero alphas, so the benchmarks do not span basis-momentum. Alphas are
 annualized percentages with Newey--West (one lag) $t$ statistics in
 parentheses; stars on betas mark significance at the 10\%, 5\% and 1\%
 levels. Blank cells are factors not in that benchmark model.}
-\input{../_output/regressions/table9.tex}
+\begin{adjustbox}{max width=\textwidth}\input{../_output/regressions/table9.tex}\end{adjustbox}
 \end{table}
 
 \subsection{Comparison with the published estimates}
@@ -134,13 +134,13 @@ own model~(7) nearby $t$ statistic falls from \PaperBMNearbyFullT{} in its full
 sample to \PaperBMNearbyT{} after 1986. Second, the years we omit had
 unusually strong basis-momentum returns, so our nearby factor mean of
 \TabNineBMMean\% sits below the paper's full-sample \PaperNineBMMeanFull\%.
-Third, the source data differ: Datastream settlement prices, serial contract
-months for metals, gasoline coverage ending in 2006 and later start dates for
-some commodities. The one substantive disagreement is the basis coefficient in
-model~(7), \TabTwoBasisNearby{} ($t=\TabTwoBasisNearbyT$) against the paper's
-post-1986 \PaperBasisNearby{} ($t=\PaperBasisNearbyT$). It has the same
-sign, and the source-data differences above are its most likely
-explanation; we leave a formal attribution to future work.
+Third, the source data differ: Datastream rather than CRB settlement prices,
+serial contract months for metals, and later start dates for some commodities.
+The one substantive disagreement is the basis coefficient in model~(7),
+\TabTwoBasisNearby{} ($t=\TabTwoBasisNearbyT$) against the paper's post-1986
+\PaperBasisNearby{} ($t=\PaperBasisNearbyT$), with the same sign; the
+comparison with the paper below traces it to seasonal markets and to a known
+disagreement in the literature.
 
 \begin{table}[htbp]
 \centering
@@ -150,5 +150,5 @@ on the comparable sample; the basis coefficient is larger and significant in
 our data. Table~2 estimates are from model~(7) with month-clustered $t$
 statistics; Table~9 alphas are annualized percentages with Newey--West
 $t$ statistics.}
-\input{../_output/regressions/paper_comparison_post1986.tex}
+\begin{adjustbox}{max width=\textwidth}\input{../_output/regressions/paper_comparison_post1986.tex}\end{adjustbox}
 \end{table}

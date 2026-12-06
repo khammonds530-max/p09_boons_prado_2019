@@ -30,6 +30,8 @@ DOIT_CONFIG = {
         "basis_diagnostic",
         "update",
         "extension",
+        "report_tables",
+        "compile_latex_docs",
     ],
 }
 
@@ -537,44 +539,76 @@ def task_run_notebooks():
 ###############################################################
 
 
-def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs"""
-    file_dep = [
-        "./reports/report_example.tex",
-        "./reports/my_article_header.sty",
-        "./reports/slides_example.tex",
-        "./reports/my_beamer_header.sty",
-        "./reports/my_common_header.sty",
-        "./reports/report_simple_example.tex",
-        "./reports/slides_simple_example.tex",
-        # Generated inputs. The reports typeset a placeholder for a missing one
-        # instead of failing, so list them here to have doit build them first.
-        OUTPUT_DIR / "example_plot.png",
-        OUTPUT_DIR / "example_table.tex",
-        OUTPUT_DIR / "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [
-        "./reports/report_example.pdf",
-        "./reports/slides_example.pdf",
-        "./reports/report_simple_example.pdf",
-        "./reports/slides_simple_example.pdf",
-    ]
+def task_report_tables():
+    """Generate the numbers and tables the LaTeX report quotes."""
+    out = OUTPUT_DIR / "report"
+    return {
+        "actions": ["python ./src/report_tables.py"],
+        "task_dep": ["futures_combine", "futures_overview", "futures_validation", "part2",
+                     "replication_tolerance", "basis_diagnostic", "extension"],
+        "file_dep": [
+            "src/report_tables.py",
+            "data_manual/paper_table1_post1986.csv",
+            DATA_DIR / "futures" / "sources.csv",
+            OUTPUT_DIR / "commodity_overview.csv",
+            OUTPUT_DIR / "validation" / "databento_validation.csv",
+            OUTPUT_DIR / "replication" / "tolerance_table.csv",
+            OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.csv",
+            OUTPUT_DIR / "part2" / "table1_statistics.csv",
+            OUTPUT_DIR / "extension" / "costs_net_returns.csv",
+            OUTPUT_DIR / "extension" / "case_study_drawdown.csv",
+            OUTPUT_DIR / "extension" / "case_study_contributions.csv",
+            OUTPUT_DIR / "extension" / "robustness_exclusions.csv",
+            OUTPUT_DIR / "extension" / "monitor_current_positions.csv",
+        ],
+        "targets": [out / n for n in ["report_macros.tex", "overview_table.tex",
+                                      "validation_table.tex", "table1_layout.tex",
+                                      "extension_costs_table.tex",
+                                      "current_positions_table.tex"]],
+        "clean": True,
+    }
 
+
+def task_compile_latex_docs():
+    """Compile the final report (reports/basis_momentum_report.pdf) with XeLaTeX."""
+    report = "./reports/basis_momentum_report.tex"
+    generated = [
+        OUTPUT_DIR / "report" / n for n in [
+            "report_macros.tex", "overview_table.tex", "validation_table.tex",
+            "table1_layout.tex", "extension_costs_table.tex", "current_positions_table.tex"]
+    ] + [
+        OUTPUT_DIR / "update" / "update_macros.tex",
+        OUTPUT_DIR / "update" / "update_table.tex",
+        OUTPUT_DIR / "update" / "update_cumulative.png",
+        OUTPUT_DIR / "replication" / "tolerance_table.tex",
+        OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.tex",
+        OUTPUT_DIR / "regressions" / "results_macros.tex",
+        OUTPUT_DIR / "part4" / "results_macros.tex",
+        OUTPUT_DIR / "part4" / "table4.tex",
+        OUTPUT_DIR / "part4" / "table5.tex",
+        OUTPUT_DIR / "futures_data_coverage.png",
+        OUTPUT_DIR / "part2" / "figure1_all_historical.png",
+        OUTPUT_DIR / "validation" / "databento_validation.png",
+        OUTPUT_DIR / "extension" / "monitor_cumulative.png",
+        OUTPUT_DIR / "extension" / "costs_net_returns.png",
+        OUTPUT_DIR / "extension" / "robustness_exclusions.png",
+        OUTPUT_DIR / "extension" / "case_study_drawdown.png",
+    ]
     return {
         "actions": [
-            # My custom LaTeX templates
-            "latexmk -xelatex -halt-on-error -cd ./reports/report_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/report_example.tex",  # Clean
-            "latexmk -xelatex -halt-on-error -cd ./reports/slides_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_example.tex",  # Clean
-            # Simple templates based on small adjustments to Overleaf templates
-            "latexmk -xelatex -halt-on-error -cd ./reports/report_simple_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/report_simple_example.tex",  # Clean
-            "latexmk -xelatex -halt-on-error -cd ./reports/slides_simple_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_simple_example.tex",  # Clean
+            f"latexmk -xelatex -halt-on-error -interaction=nonstopmode -cd {report}",
+            f"latexmk -xelatex -c -cd {report}",  # remove auxiliary files
         ],
-        "targets": targets,
-        "file_dep": file_dep,
+        "task_dep": ["report_tables", "update", "regressions", "part4"],
+        "file_dep": [
+            report,
+            "./reports/table2_table9_section.tex",
+            "./reports/part4_section.tex",
+            "./reports/bibliography.bib",
+            "./reports/my_article_header.sty",
+            "./reports/my_common_header.sty",
+        ] + generated,
+        "targets": ["./reports/basis_momentum_report.pdf"],
         "clean": True,
     }
 
