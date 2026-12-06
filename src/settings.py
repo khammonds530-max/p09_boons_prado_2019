@@ -150,6 +150,7 @@ else:
 ## Credentials default to empty so that every module imports, and the offline
 ## test suite runs, on a machine with no .env (for example the CI runner).
 defaults["WRDS_USERNAME"] = ""
+defaults["DATABENTO_API_KEY"] = ""
 
 ## The data window: committed constants, not settings. Two people with
 ## different `.env` files who build the same commit must get the same bytes, so
@@ -168,11 +169,13 @@ START_DATE = datetime.strptime("1959-07-01", "%Y-%m-%d")
 ## PAPER_END_DATE is the end of the paper's sample (February 2014): the
 ## replication exhibits stop here, so their numbers are comparable to the paper.
 PAPER_END_DATE = datetime.strptime("2014-02-28", "%Y-%m-%d")
-## END_DATE is the data cutoff of this edition, used by the update. It is the
-## last month-end with prices for all 21 commodities on WRDS Datastream: the
-## CME Group contracts (grains, meats, energy, metals) end on 2026-04-03 in the
-## current WRDS vintage, while the ICE softs run later.
-END_DATE = datetime.strptime("2026-03-31", "%Y-%m-%d")
+## END_DATE is the data cutoff of this edition, used by the update and the
+## monitor: the last month-end with prices for all 21 commodities, from WRDS
+## Datastream (the ICE softs, and every commodity through its last complete
+## Datastream month) and Databento (the CME contracts after that; WRDS's CME
+## data end on 2026-04-03 in the current vintage). `python
+## src/refresh_monitor.py` moves it to the newest such month; commit the change.
+END_DATE = datetime.strptime("2026-11-30", "%Y-%m-%d")
 
 
 ## File paths

@@ -105,6 +105,15 @@ def portfolio_series(returns, panel, common=True):
     """
 
     combined = signals_and_outcomes(returns, panel)
+    return portfolios_from_combined(combined, common=common)
+
+
+def portfolios_from_combined(combined, common=True):
+    """Sort an existing signal/outcome frame into monthly portfolios.
+
+    Split out of ``portfolio_series`` so the extension can rerun the exact
+    Table 1 sorts on a subset of commodities or months.
+    """
 
     rows = []
     memberships = []

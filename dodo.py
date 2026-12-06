@@ -22,9 +22,11 @@ DOIT_CONFIG = {
     "dep_file": "./.doit-db.sqlite",
     "default_tasks": [
         "futures_overview",
+        "futures_validation",
         "part2",
         "part4",
         "regressions",
+        "extension",
     ],
 }
 
@@ -102,16 +104,100 @@ def task_futures_pull():
     }
 
 
-def task_futures_clean():
-    """Splice and tidy the pulled series into one contract-month file per commodity."""
+def task_futures_databento_pull():
+    """Download Databento month-end settlements (CME) or reuse the local cache."""
+    from datastream_config import (
+        DATABENTO_DEFINITIONS_FILE,
+        DATABENTO_MANIFEST_FILE,
+        DATABENTO_SETTLEMENTS_FILE,
+    )
+
+    return {
+        "actions": ["python ./src/pull_databento_futures.py"],
+        "uptodate": [False],  # downloads only month-ends missing from the manifest
+        "targets": [DATABENTO_SETTLEMENTS_FILE, DATABENTO_DEFINITIONS_FILE, DATABENTO_MANIFEST_FILE],
+        "clean": [],
+    }
+
+
+def databento_clean_files():
+    """The clean Databento file of each CME commodity."""
+    from datastream_config import DATABENTO_CLEAN_DIR, clean_path, load_series_map
+    from pull_databento_futures import databento_roots
+
+    return [clean_path(t, DATABENTO_CLEAN_DIR)
+            for t in databento_roots(load_series_map()).ticker.unique()]
+
+
+def datastream_clean_files():
+    """The clean Datastream file of each commodity."""
     import pandas as pd
+
+    from datastream_config import DATASTREAM_CLEAN_DIR, UNIVERSE_FILE, clean_path
+
+    return [clean_path(t, DATASTREAM_CLEAN_DIR) for t in pd.read_csv(UNIVERSE_FILE).ticker]
+
+
+def task_futures_databento_clean():
+    """Tidy the Databento settlements into the contract-month schema."""
+    from datastream_config import (
+        DATABENTO_DEFINITIONS_FILE,
+        DATABENTO_SETTLEMENTS_FILE,
+        SERIES_FILE,
+    )
+
+    return {
+        "actions": ["python ./src/clean_databento_futures.py"],
+        "task_dep": ["futures_databento_pull"],
+        "file_dep": ["src/clean_databento_futures.py", "src/pull_databento_futures.py",
+                     "src/clean_datastream_futures.py", "src/datastream_config.py",
+                     SERIES_FILE, DATABENTO_SETTLEMENTS_FILE, DATABENTO_DEFINITIONS_FILE],
+        "targets": databento_clean_files(),
+        "clean": True,
+    }
+
+
+def task_futures_combine():
+    """Datastream through its last complete month, then Databento for CME commodities."""
+    import pandas as pd
+
+    from datastream_config import SOURCES_FILE, UNIVERSE_FILE, clean_path
+
+    return {
+        "actions": ["python ./src/combine_futures_sources.py"],
+        "task_dep": ["futures_clean", "futures_databento_clean"],
+        "file_dep": ["src/combine_futures_sources.py", "src/datastream_config.py", UNIVERSE_FILE]
+                    + datastream_clean_files() + databento_clean_files(),
+        "targets": [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [SOURCES_FILE],
+        "clean": True,
+    }
+
+
+def task_futures_validation():
+    """Reconcile Datastream with Databento on their overlap (the data validation)."""
+    validation = OUTPUT_DIR / "validation"
+    return {
+        "actions": ["python ./src/validate_databento.py"],
+        "task_dep": ["futures_clean", "futures_databento_clean"],
+        "file_dep": ["src/validate_databento.py", "src/build_futures_dataset.py",
+                     "src/build_futures_panel.py", "src/build_futures_returns.py",
+                     "src/datastream_config.py"]
+                    + datastream_clean_files() + databento_clean_files(),
+        "targets": [validation / n for n in ["databento_validation.csv",
+                                             "databento_exceptions.csv",
+                                             "databento_validation.png", "results.md"]],
+        "clean": True,
+    }
+
+
+def task_futures_clean():
+    """Splice and tidy the pulled Datastream series into one file per commodity."""
 
     from datastream_config import (
         COVERAGE_FILE,
         MANIFEST_FILE,
         SERIES_FILE,
         UNIVERSE_FILE,
-        clean_path,
         load_series_map,
         raw_path,
     )
@@ -123,7 +209,7 @@ def task_futures_clean():
         "file_dep": ["src/clean_datastream_futures.py", "src/datastream_config.py",
                      SERIES_FILE, UNIVERSE_FILE, MANIFEST_FILE]
                     + [raw_path(sid) for sid in series.loc[series.role.eq("use"), "series_id"]],
-        "targets": [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [COVERAGE_FILE],
+        "targets": datastream_clean_files() + [COVERAGE_FILE],
         "clean": [],
     }
 
@@ -143,7 +229,7 @@ def task_futures_dataset():
 
     return {
         "actions": ["python ./src/build_futures_dataset.py"],
-        "task_dep": ["futures_clean"],
+        "task_dep": ["futures_combine"],
         "file_dep": ["src/build_futures_dataset.py", "src/build_futures_panel.py",
                      "src/build_futures_returns.py", "src/build_futures_signals.py",
                      "src/datastream_config.py", UNIVERSE_FILE] + clean_futures_files(),
@@ -236,9 +322,40 @@ def task_part4():
     }
 
 
+def task_extension():
+    """Build Basis-Momentum Monitor (the extension): monitor, trading costs, robustness, case studies."""
+    from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+
+    names = [
+        "monitor_current_positions.csv", "monitor_tracking.csv", "monitor_rolling.csv",
+        "monitor_long_short.csv", "monitor_cumulative.png", "costs_turnover.csv",
+        "costs_net_returns.csv", "costs_net_returns.png", "robustness_exclusions.csv",
+        "robustness_liquidity.csv", "robustness_exclusions.png", "case_study_drawdown.csv",
+        "case_study_contributions.csv", "case_study_drawdown.png", "results.md",
+    ]
+    return {
+        "actions": ["python ./src/run_extension.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": [
+            "src/run_extension.py",
+            "src/extension_analysis.py",
+            "src/part2_analysis.py",
+            "src/part4_analysis.py",
+            "src/part4_config.py",
+            "src/datastream_config.py",
+            "src/settings.py",
+            UNIVERSE_FILE,
+            PANEL_FILE,
+            RETURNS_FILE,
+        ] + clean_futures_files(),
+        "targets": [OUTPUT_DIR / "extension" / name for name in names],
+        "clean": True,
+    }
+
+
 def task_regressions():
     """Build Table 2 and Table 9 using shared futures returns."""
-    from datastream_config import RETURNS_FILE, MANIFEST_FILE
+    from datastream_config import MANIFEST_FILE, RETURNS_FILE
     from part4_config import DATA_DIR as PART4_DATA
     from part4_config import OUTPUT_DIR as PART4_OUTPUT
     from regression_config import DATA_DIR as REG_DATA
