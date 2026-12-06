@@ -25,6 +25,7 @@ st.set_page_config(
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
+from live_monitor import render_live_monitor
 
 SIGNALS = {
     "Basis": "basis",
@@ -178,11 +179,12 @@ st.divider()
 # Dashboard tabs
 # --------------------------------------------------
 
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "Futures Curves",
     "Historical Returns",
     "Signal Explorer",
     "Commodity Rankings",
+    "Live Monitor",
 ])
 
 # --------------------------------------------------
@@ -471,6 +473,13 @@ with tab4:
         hide_index=True,
         use_container_width=True,
     )
+
+# --------------------------------------------------
+# Tab 5: Live soft commodities monitor
+# --------------------------------------------------
+
+with tab5:
+    render_live_monitor()
 
 # --------------------------------------------------
 # Footer
