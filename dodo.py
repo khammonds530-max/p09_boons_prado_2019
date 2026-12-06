@@ -26,6 +26,8 @@ DOIT_CONFIG = {
         "part2",
         "part4",
         "regressions",
+        "replication_tolerance",
+        "update",
         "extension",
     ],
 }
@@ -319,6 +321,40 @@ def task_part4():
                        "table4_memberships.csv", "table5_memberships.csv"]]
                    + [PART4_DATA / f"{name}.parquet" for name in ["panel", "returns", "signals", "components"]],
         "clean": [],
+    }
+
+
+def task_update():
+    """The update: Table 1 sorts after the paper's sample and after publication."""
+    update = OUTPUT_DIR / "update"
+    return {
+        "actions": ["python ./src/run_update.py"],
+        "task_dep": ["part2"],
+        "file_dep": ["src/run_update.py", "src/part4_analysis.py", "src/settings.py",
+                     OUTPUT_DIR / "part2" / "monthly_portfolio_returns.csv"],
+        "targets": [update / n for n in ["update_table.csv", "update_table.tex",
+                                         "update_cumulative.png", "update_macros.tex",
+                                         "results.md"]],
+        "clean": True,
+    }
+
+
+def task_replication_tolerance():
+    """Compare every replicated number with the paper under one stated tolerance."""
+    replication = OUTPUT_DIR / "replication"
+    return {
+        "actions": ["python ./src/replication_tolerance.py"],
+        "task_dep": ["part2", "part4", "regressions"],
+        "file_dep": [
+            "src/replication_tolerance.py",
+            "data_manual/paper_table1_post1986.csv",
+            OUTPUT_DIR / "part2" / "table1_statistics.csv",
+            OUTPUT_DIR / "regressions" / "paper_comparison.csv",
+            OUTPUT_DIR / "part4" / "paper_comparison.csv",
+        ],
+        "targets": [replication / n for n in ["tolerance_table.csv", "tolerance_table.tex",
+                                              "results.md"]],
+        "clean": True,
     }
 
 

@@ -41,6 +41,15 @@ credentials are never committed: everything pulled goes to the git-ignored
 | `futures_dataset` | the four-nearby panel, same-contract returns and signals (`futures_monthly_*.parquet`), read by every exhibit and the dashboard |
 | `futures_overview` | `_output/commodity_overview.csv` and `_output/futures_data_coverage.png` |
 
+**Validation.** The 17 CME commodities are reconciled against Databento, an
+independent source, on 2010–2026 (settlements and first-nearby returns, with
+tolerances fixed in advance): all 17 pass, and the few exceptions are listed in
+`_output/validation/databento_exceptions.csv`. The four ICE softs (cotton,
+coffee, cocoa, orange juice) are not on Databento's CME feed, so no second source
+covers them; they rely on the Datastream checks that run for all 21 commodities
+(no missing months, no price-unit breaks, rank order equal to delivery order,
+enough contracts each month). Details: [data methods](docs_src/site/data_pull_methodology.md).
+
 The window is committed in `src/settings.py` (`START_DATE`, `PAPER_END_DATE`,
 `END_DATE`), never read from `.env`; `python src/refresh_monitor.py` moves
 `END_DATE` to the newest month both sources cover. The 21 commodities and the
@@ -162,6 +171,42 @@ contract too close to expiry; the old rule is kept as a robustness note in the m
 
 **Open upstream item (Kayla's code, unchanged here):** `calculate_basis_momentum` can bridge a one-month
 gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
+
+## Replication against the paper
+
+`doit replication_tolerance` compares every replicated number with the paper
+(`_output/replication/tolerance_table.csv` and `.tex`), and
+`src/test_replication_tolerance.py` asserts one rule:
+
+- **Post-1986 values** (same sample as ours: Table 1's portfolio means, Table 2
+  model (7), Table 9 alphas): within **two of the paper's standard errors**
+  (paper value / paper t), and significant with the same sign wherever the
+  paper's estimate is significant.
+- **Full-sample-only values** (Tables 4 and 5, 1960–2014): the paper's sign,
+  wherever it is significant; our sample is 26 years shorter.
+
+**Result:** 18 of 22 post-1986 estimates and all 24 full-sample signs pass,
+including every basis-momentum estimate and all Table 9 alphas. The four known
+differences all concern basis as a predictor of spreading returns (Table 1 basis
+spreading High4–Low4; Table 2 basis coefficients; Table 2 spreading momentum,
+in the band but not significant). They are marked as expected failures with
+their reasons, not loosened. The rule was set on 2026-12-06, after the results
+were known; it is the conventional 95% band applied to every statistic alike.
+
+## Update: after the paper's sample and after publication
+
+`doit update` recomputes the Table 1 sorts through `END_DATE` and compares the
+paper's sample (1986–2014), the years after it, and the years since publication
+(February 2019): `_output/update/update_table.csv`, an extended Figure 1
+(`update_cumulative.png`, with the end of the paper's sample and the publication
+date marked), and a generated conclusion (`results.md`, `update_macros.tex`).
+
+**Did the result hold up?** It weakened after publication. Through November 2026
+(the current edition), the basis-momentum High4–Low4 portfolio earned about 11% a
+year in nearby returns and about 1% in spreading returns since March 2019, both
+positive but not statistically significant over 93 months, against about 18%
+and 5% (t above 4) in the paper's sample. Over the full 1986–2026 sample both
+remain strongly significant. The exact numbers are regenerated with each refresh.
 
 ## Extension: Basis-Momentum Monitor
 
