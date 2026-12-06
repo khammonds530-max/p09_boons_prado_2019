@@ -43,15 +43,15 @@ table per commodity, in the schema that ``build_futures_panel`` and
    not dates, are spliced, so every return in the panel is still computed on a
    single contract of a single series: no return ever crosses the splice.
 
-Outputs: ``DATA_DIR/futures/clean/{ticker}_futures.parquet`` and
+Outputs: ``DATA_DIR/futures/clean_datastream/{ticker}_futures.parquet`` and
 ``DATA_DIR/futures/coverage.csv``.
 """
 
 import pandas as pd
 
 from datastream_config import (
-    CLEAN_DIR,
     COVERAGE_FILE,
+    DATASTREAM_CLEAN_DIR,
     RAW_DIR,
     UNIVERSE_FILE,
     clean_path,
@@ -255,7 +255,7 @@ def coverage_row(commodity, ticker, clean, logs):
     }
 
 
-def main(raw_dir=RAW_DIR, clean_dir=CLEAN_DIR, coverage_file=COVERAGE_FILE):
+def main(raw_dir=RAW_DIR, clean_dir=DATASTREAM_CLEAN_DIR, coverage_file=COVERAGE_FILE):
     """Clean every commodity in the universe and write the coverage table."""
     series_map = load_series_map()
     use = series_map[series_map.role.eq("use")]
@@ -274,7 +274,7 @@ def main(raw_dir=RAW_DIR, clean_dir=CLEAN_DIR, coverage_file=COVERAGE_FILE):
     pd.DataFrame(coverage).to_csv(coverage_file, index=False)
 
 
-def load_clean(ticker, clean_dir=CLEAN_DIR):
+def load_clean(ticker, clean_dir=DATASTREAM_CLEAN_DIR):
     """Read one commodity's clean contract-month table."""
     return pd.read_parquet(clean_path(ticker, clean_dir))
 

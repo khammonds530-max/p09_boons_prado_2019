@@ -12,9 +12,17 @@ Layout under ``DATA_DIR/futures``:
   pulled (the last observation of each contract in each month).
 - ``source_manifest.json``: what each raw file was pulled with, its size, dates
   and SHA-256, so a stale or edited cache is detected.
-- ``clean/{ticker}_futures.parquet``: one tidy contract-month file per
-  commodity, spliced across series, in the schema the panel builders read.
-- ``coverage.csv``: one row per commodity summarizing the clean data.
+- ``clean_datastream/{ticker}_futures.parquet``: Datastream only, one tidy
+  contract-month file per commodity, spliced across series.
+- ``coverage.csv``: one row per commodity summarizing the Datastream data.
+- ``databento/settlements.parquet``, ``databento/definitions.parquet``,
+  ``databento/manifest.json``: month-end settlements and contract definitions
+  of the CME Group commodities from Databento (``pull_databento_futures.py``).
+- ``databento/clean/{ticker}_futures.parquet``: Databento only, same schema.
+- ``clean/{ticker}_futures.parquet``: the input every analysis reads:
+  Datastream through its last complete month, then Databento for the CME
+  commodities (``combine_futures_sources.py``); ``sources.csv`` records the
+  switch month of each commodity.
 - ``futures_monthly_panel.parquet``, ``futures_monthly_returns.parquet``,
   ``futures_signals.parquet``: Kayla's four-nearby panel, same-contract
   returns and signals for every commodity and month of the clean data, built
@@ -32,6 +40,13 @@ MANUAL_DATA_DIR = Path(config("MANUAL_DATA_DIR"))
 FUTURES_DIR = Path(config("DATA_DIR")) / "futures"
 RAW_DIR = FUTURES_DIR / "raw"
 CLEAN_DIR = FUTURES_DIR / "clean"
+DATASTREAM_CLEAN_DIR = FUTURES_DIR / "clean_datastream"
+DATABENTO_DIR = FUTURES_DIR / "databento"
+DATABENTO_SETTLEMENTS_FILE = DATABENTO_DIR / "settlements.parquet"
+DATABENTO_DEFINITIONS_FILE = DATABENTO_DIR / "definitions.parquet"
+DATABENTO_MANIFEST_FILE = DATABENTO_DIR / "manifest.json"
+DATABENTO_CLEAN_DIR = DATABENTO_DIR / "clean"
+SOURCES_FILE = FUTURES_DIR / "sources.csv"
 MANIFEST_FILE = FUTURES_DIR / "source_manifest.json"
 COVERAGE_FILE = FUTURES_DIR / "coverage.csv"
 PANEL_FILE = FUTURES_DIR / "futures_monthly_panel.parquet"
@@ -67,3 +82,16 @@ def raw_path(series_id, raw_dir=RAW_DIR):
 def clean_path(ticker, clean_dir=CLEAN_DIR):
     """Location of one commodity's clean contract-month file."""
     return Path(clean_dir) / f"{ticker}_futures.parquet"
+
+
+def complete_month(last_date):
+    """Last calendar month fully covered by data ending on ``last_date``.
+
+    The month of ``last_date`` counts only if the data reach its last business
+    day (Monday to Friday). An exchange holiday on that day makes the rule wait
+    one more month, which is the safe direction.
+    """
+    last_date = pd.Timestamp(last_date).normalize()
+    month = last_date.to_period("M")
+    last_business_day = pd.offsets.BMonthEnd().rollforward(month.to_timestamp())
+    return month if last_date >= last_business_day else month - 1

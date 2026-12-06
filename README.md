@@ -5,44 +5,47 @@ p09_boons_prado_2019
 
 Replication of Boons and Prado (2019) - Basis-Momentum.
 
-## Data: WRDS Datastream futures
+## Data: WRDS Datastream and Databento futures
 
-All replication analyses use a shared WRDS Datastream commodity futures
-dataset. On the first run, WRDS Datastream access is required. Copy
-`.env.example` to `.env` and set `WRDS_USERNAME`. Configure your WRDS
-password in your local `~/.pgpass` file.
+Two licensed sources, combined into one monthly contract panel:
 
-From the repository root, with the project environment activated, run:
+| Source | Commodities | Period used | Access |
+|---|---|---|---|
+| **WRDS Datastream** (`tr_ds_fut`) | all 21 | from 1973 to its last complete month (CME contracts end in March 2026 in the current WRDS snapshot; the ICE softs run to the present) | `WRDS_USERNAME` in `.env`, password in `~/.pgpass` |
+| **Databento** (`GLBX.MDP3`, CME Globex) | the 17 CME Group commodities | from June 2010; used after Datastream ends, and to validate Datastream where both exist | `DATABENTO_API_KEY` in `.env` (course subscription) |
 
-```bash
-doit
-```
-
-The pipeline automatically downloads missing or invalid raw files, validates
-the local cache, cleans the futures data, builds the shared monthly panel,
-returns and signals, and generates the replication tables and figures.
-
-Subsequent runs reuse validated local data without requiring a WRDS
-connection. Raw licensed data and credentials must not be committed to Git.
-
-To run the tests and launch the interactive dashboard:
+The replication sample (1986–2014) is therefore pure Datastream, and Databento
+brings the CME commodities up to date for the update and the monitor.
 
 ```bash
+cp .env.example .env     # set WRDS_USERNAME and DATABENTO_API_KEY
+doit                     # pulls (first run only), cleans, combines, validates, builds everything
 python -m pytest -q src/
 streamlit run dashboard/app.py
 ```
 
+Later runs reuse the local caches and need no connection. Licensed data and
+credentials are never committed: everything pulled goes to the git-ignored
+`_data/futures/`.
+
+**Pipeline.**
+
+| Task | What it does |
+|---|---|
+| `futures_pull` | WRDS Datastream: last settlement of every contract in every month, 32 series (`src/pull_datastream_futures.py`) |
+| `futures_clean` | Datastream cleaning rules and splices (`src/clean_datastream_futures.py`) → `_data/futures/clean_datastream/` |
+| `futures_databento_pull` | Databento: final settlement of every outright CME contract at each month-end, priced with `get_cost` first; only new month-ends are downloaded (`src/pull_databento_futures.py`) |
+| `futures_databento_clean` | Databento into the same contract-month schema (`src/clean_databento_futures.py`) → `_data/futures/databento/clean/` |
+| `futures_combine` | Datastream through its last complete month, then Databento; contracts matched by delivery month (`src/combine_futures_sources.py`) → `_data/futures/clean/`, `sources.csv` |
+| `futures_validation` | Datastream vs Databento on the overlap: settlements and first-nearby returns, with tolerances fixed in advance (`src/validate_databento.py`) → `_output/validation/` |
+| `futures_dataset` | the four-nearby panel, same-contract returns and signals (`futures_monthly_*.parquet`), read by every exhibit and the dashboard |
+| `futures_overview` | `_output/commodity_overview.csv` and `_output/futures_data_coverage.png` |
+
 The window is committed in `src/settings.py` (`START_DATE`, `PAPER_END_DATE`,
-`END_DATE`), never read from `.env`. The 21 commodities and the Datastream
-series behind each one, including the rough rice, gasoline and lumber splices,
-are in `data_manual/datastream_series.csv`. Raw files, a provenance manifest,
-the clean per-commodity files and a coverage table go to the ignored
-`_data/futures/`. `futures_dataset` runs Kayla's panel, return and signal
-builders on the clean files and saves `futures_monthly_panel.parquet`,
-`futures_monthly_returns.parquet` and `futures_signals.parquet` there (all
-months through `END_DATE`; read by the dashboard). `futures_overview` writes
-`_output/commodity_overview.csv` (paper sample) and
-`_output/futures_data_coverage.png`. See
+`END_DATE`), never read from `.env`; `python src/refresh_monitor.py` moves
+`END_DATE` to the newest month both sources cover. The 21 commodities and the
+Datastream series behind each one, including the rough rice, gasoline and
+lumber splices, are in `data_manual/datastream_series.csv`. See
 [data methods](docs_src/site/data_pull_methodology.md).
 
 ## Part 2 — Table 1 and Figure 1
@@ -159,6 +162,92 @@ contract too close to expiry; the old rule is kept as a robustness note in the m
 
 **Open upstream item (Kayla's code, unchanged here):** `calculate_basis_momentum` can bridge a one-month
 gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
+
+## Extension: Basis-Momentum Monitor
+
+The **Basis-Momentum Monitor** turns the replication into a tool a commodity investor can use
+every month. It answers the three questions the paper leaves open: *what does
+basis-momentum hold now and is it still working, can you actually earn it after
+trading costs, and does it depend on a few markets?*
+
+```bash
+doit                                 # builds the replication and Basis-Momentum Monitor
+python src/refresh_monitor.py        # one command: newest WRDS month, rebuild
+streamlit run dashboard/app.py       # Monitor, Trading Costs and Robustness tabs first
+```
+
+### Why it is needed
+
+| | |
+|---|---|
+| **What the paper claims** | Sorting commodities on basis-momentum earns large returns, beyond basis and momentum (1960–2014). |
+| **What it does not do** | It reports **gross** returns only, stops in 2014, and never shows whether the result rests on particular commodities. Its strategy rolls futures contracts every few months, but the cost of rolling never enters. |
+| **What we built** | A monitor on top of the exact Table 1 sorts: current positions and out-of-sample tracking, returns after trading costs with rolls counted as trades, robustness to dropping markets, and two case studies. |
+| **Who would use it** | A commodity portfolio manager or researcher deciding whether to trade or build on basis-momentum: what to hold this month, whether it still pays after costs, and how fragile it is. |
+| **How we know it worked** | 20 tests (`src/test_extension.py`), run in CI: turnover and roll counting, net returns, exclusions, the drawdown and refresh logic on hand-built inputs, and checks on the real data that Basis-Momentum Monitor's returns equal Table 1's High4−Low4 exactly. |
+
+### What it adds
+
+| Question | Output (`_output/extension/`) | Dashboard |
+|---|---|---|
+| What does the signal hold now? | `monitor_current_positions.csv` | Monitor |
+| Is it still working? | `monitor_tracking.csv`: paper sample, since 2014, since publication (2019), last 36 and 12 months; `monitor_cumulative.png` with a 60-month rolling t statistic | Monitor |
+| Can you trade it? | `costs_net_returns.csv` / `.png`: turnover on contracts (a roll is a trade), net returns for 0–50 bps per unit traded, break-even cost | Trading Costs (cost slider) |
+| Is it fragile? | `robustness_exclusions.csv` / `.png`: without each commodity, each sector, or the five thinnest markets | Robustness (live: drop any commodities, pick any window) |
+| When did it fail, and why? | `case_study_drawdown.csv`, `case_study_contributions.csv`, `case_study_drawdown.png` | Monitor (case study) |
+
+### What we found
+
+Exact, current values are written by the code to `_output/extension/results.md`;
+the statements below are rounded so they stay true as the data are refreshed.
+
+- **It is robust across markets.** Dropping any single commodity or sector leaves
+  the paper-sample nearby return well above 13% a year with t statistics above 3.5.
+- **It is weaker since publication.** Since 2019 the nearby High4−Low4 return is
+  still positive but no longer statistically significant.
+- **Rolls dominate trading.** About 70% of the strategy's turnover comes from rolling
+  contracts, not from changes in what it holds.
+
+**Case study 1: the spreading premium mostly disappears after costs.** The paper's
+spreading strategy earns about 5% a year gross in our 1986–2014 sample, but it
+trades two contracts per commodity, so its break-even cost is **under 10 bps** per
+unit traded; at 10 bps it loses money. The nearby strategy survives costs much
+better (break-even around 45–55 bps). An investor should treat the spreading
+premium as a measure of the term structure, not a tradable return.
+
+**Case study 2: the worst drawdown.** Nearby basis-momentum lost **about two-thirds**
+of its value from mid-2016 to the 2020–21 trough, its worst fall since 1986, and
+did not regain its peak until 2025. The short leg did most of the damage, and the
+largest single loss was being **short lumber** during the 2020 lumber boom: the
+signal kept lumber in its short portfolio while the price surged, and most of that
+loss came between July and November 2020. The monitor shows
+the rolling t statistic falling below zero in this period, which is the warning a
+user of the signal would have seen.
+
+### Refreshing
+
+`END_DATE` is a committed constant in `src/settings.py`, as the course requires.
+`python src/refresh_monitor.py` asks WRDS (ICE softs) and Databento (CME
+commodities) how far each source goes, moves `END_DATE` to the newest month
+complete for **all** commodities, runs `doit`,
+and prints the new findings; commit the one-line change it makes. It changes
+nothing if there is no new complete month. `--check` only reports, and `--month
+YYYY-MM` sets the month by hand. The CME commodities are dated from Databento
+(current to the latest session) and the ICE softs from WRDS, so the monitor runs
+through November 2026; a refresh next month downloads only the new month-end.
+
+### Limitations
+
+Turnover ignores weight drift within the month and charges each leg of a spreading
+position separately (exchange calendar-spread orders are usually cheaper, so the
+spreading break-even is conservative). There is no market-impact model. Liquidity
+is ranked by total open interest in contracts, which differ in size across
+commodities. Sector membership follows the paper's sector names, with cotton and
+lumber assigned to industrial materials by us.
+
+Method, outputs and tests: [Basis-Momentum Monitor methods](docs_src/site/extension_methodology.md).
+Code: `src/extension_analysis.py` (analysis), `src/run_extension.py` (outputs),
+`src/refresh_monitor.py` (refresh), `dashboard/app.py` (tabs).
 
 ## Quick Start
 

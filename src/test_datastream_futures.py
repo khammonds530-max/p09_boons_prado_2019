@@ -271,10 +271,13 @@ def test_series_reconcile_with_a_second_source(series_id, other):
 def test_coverage_has_no_breaks_and_reaches_end_date():
     """Every commodity is observed in every month from its first through END_DATE.
 
+    Checked on the combined clean files the analysis reads (Datastream, then
+    Databento for the CME commodities).
+
     Tolerance (fixed in advance): zero missing months, last month = END_DATE.
     """
     for ticker in TICKERS:
-        months = pd.to_datetime(clean.load_clean(ticker).date_).dt.to_period("M").unique()
+        months = pd.to_datetime(clean.load_clean(ticker, CLEAN_DIR).date_).dt.to_period("M").unique()
         span = pd.period_range(months.min(), END_MONTH, freq="M")
         assert months.max() == END_MONTH, ticker
         assert len(span.difference(months)) == 0, ticker
@@ -289,7 +292,7 @@ def test_no_price_unit_breaks_within_a_contract():
     Tolerance (fixed in advance): zero such moves among positive prices.
     """
     for ticker in TICKERS:
-        c = clean.load_clean(ticker).sort_values(["futcode", "date_"])
+        c = clean.load_clean(ticker, CLEAN_DIR).sort_values(["futcode", "date_"])
         c = c[c.settlement > 0]
         ratio = c.groupby("futcode").settlement.pct_change().add(1).dropna()
         assert ratio.between(1 / 5, 5).all(), f"{ticker}: {(~ratio.between(1 / 5, 5)).sum()} breaks"
@@ -306,7 +309,7 @@ def test_panel_ranking_follows_delivery_order():
     with delivery months.
     """
     for ticker in TICKERS:
-        panel = build_futures_panel(clean.load_clean(ticker))
+        panel = build_futures_panel(clean.load_clean(ticker, CLEAN_DIR))
         by_rank = panel.sort_values(["month", "nearby_rank"])
         steps = by_rank.groupby("month").delivery_month.apply(
             lambda d: (pd.PeriodIndex(d, freq="M").asi8[1:] > pd.PeriodIndex(d, freq="M").asi8[:-1]).all())
@@ -323,7 +326,7 @@ def test_enough_contracts_and_returns_for_basis_momentum():
     """
     two, returns = [], []
     for ticker in TICKERS:
-        raw = clean.load_clean(ticker)
+        raw = clean.load_clean(ticker, CLEAN_DIR)
         panel = build_futures_panel(raw)
         ret = build_monthly_returns(raw, panel)
         ret = ret[ret.month < END_MONTH]
