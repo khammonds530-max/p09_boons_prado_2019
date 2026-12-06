@@ -1,4 +1,4 @@
-"""Refresh BM Monitor with one command: move END_DATE forward and rebuild.
+"""Refresh Basis-Momentum Monitor with one command: move END_DATE forward and rebuild.
 
     python src/refresh_monitor.py              # ask WRDS, update END_DATE, run doit
     python src/refresh_monitor.py --check      # only report what WRDS has

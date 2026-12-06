@@ -238,7 +238,7 @@ def task_part4():
 
 
 def task_extension():
-    """Build BM Monitor (the extension): monitor, trading costs, robustness, case studies."""
+    """Build Basis-Momentum Monitor (the extension): monitor, trading costs, robustness, case studies."""
     from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
 
     names = [

@@ -69,7 +69,7 @@ docs_path = "docs_src/site/regressions_methodology.md"
 
 
 [dataframes.extension_monitor_tracking]
-name = "BM Monitor: basis-momentum monitor"
+name = "Basis-Momentum Monitor: positions and tracking"
 description = "BM, basis and momentum portfolio statistics in the paper sample, since the paper's sample, since publication and over the last 36 and 12 months."
 sources = ["WRDS Datastream tr_ds_fut; Table 1 sorts from part2_analysis.py"]
 providers = ["WRDS / LSEG Datastream"]
@@ -77,7 +77,7 @@ path = "_output/extension/monitor_tracking.csv"
 docs_path = "docs_src/site/extension_methodology.md"
 
 [dataframes.extension_costs_net_returns]
-name = "BM Monitor: returns after trading costs"
+name = "Basis-Momentum Monitor: returns after trading costs"
 description = "BM High4-Low4 net returns for a grid of costs per unit traded, with turnover (including contract rolls) and break-even costs."
 sources = ["WRDS Datastream tr_ds_fut; Table 1 memberships and the shared panel's contract codes"]
 providers = ["WRDS / LSEG Datastream"]
@@ -85,7 +85,7 @@ path = "_output/extension/costs_net_returns.csv"
 docs_path = "docs_src/site/extension_methodology.md"
 
 [dataframes.extension_robustness_exclusions]
-name = "BM Monitor: robustness to dropping commodities"
+name = "Basis-Momentum Monitor: robustness to dropping commodities"
 description = "BM High4-Low4 statistics after dropping each commodity, each sector, or the five markets with the lowest total open interest."
 sources = ["WRDS Datastream tr_ds_fut; Table 1 sorts; open interest from the clean per-commodity files"]
 providers = ["WRDS / LSEG Datastream"]
@@ -93,7 +93,7 @@ path = "_output/extension/robustness_exclusions.csv"
 docs_path = "docs_src/site/extension_methodology.md"
 
 [dataframes.extension_case_study_contributions]
-name = "BM Monitor: who caused the worst drawdown"
+name = "Basis-Momentum Monitor: who caused the worst drawdown"
 description = "Each commodity's summed contribution to nearby BM High4-Low4 over its worst drawdown since the paper's sample, by long and short leg."
 sources = ["WRDS Datastream tr_ds_fut; Table 1 memberships and next-month nearby returns"]
 providers = ["WRDS / LSEG Datastream"]

@@ -160,17 +160,17 @@ contract too close to expiry; the old rule is kept as a robustness note in the m
 **Open upstream item (Kayla's code, unchanged here):** `calculate_basis_momentum` can bridge a one-month
 gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
 
-## Extension: BM Monitor
+## Extension: Basis-Momentum Monitor
 
-**BM Monitor** turns the replication into a tool a commodity investor can use
+The **Basis-Momentum Monitor** turns the replication into a tool a commodity investor can use
 every month. It answers the three questions the paper leaves open: *what does
 basis-momentum hold now and is it still working, can you actually earn it after
 trading costs, and does it depend on a few markets?*
 
 ```bash
-doit                                 # builds the replication and BM Monitor
+doit                                 # builds the replication and Basis-Momentum Monitor
 python src/refresh_monitor.py        # one command: newest WRDS month, rebuild
-streamlit run dashboard/app.py       # BM Monitor, Trading Costs and Robustness tabs
+streamlit run dashboard/app.py       # Monitor, Trading Costs and Robustness tabs first
 ```
 
 ### Why it is needed
@@ -181,17 +181,17 @@ streamlit run dashboard/app.py       # BM Monitor, Trading Costs and Robustness 
 | **What it does not do** | It reports **gross** returns only, stops in 2014, and never shows whether the result rests on particular commodities. Its strategy rolls futures contracts every few months, but the cost of rolling never enters. |
 | **What we built** | A monitor on top of the exact Table 1 sorts: current positions and out-of-sample tracking, returns after trading costs with rolls counted as trades, robustness to dropping markets, and two case studies. |
 | **Who would use it** | A commodity portfolio manager or researcher deciding whether to trade or build on basis-momentum: what to hold this month, whether it still pays after costs, and how fragile it is. |
-| **How we know it worked** | 20 tests (`src/test_extension.py`), run in CI: turnover and roll counting, net returns, exclusions, the drawdown and refresh logic on hand-built inputs, and checks on the real data that BM Monitor's returns equal Table 1's High4−Low4 exactly. |
+| **How we know it worked** | 20 tests (`src/test_extension.py`), run in CI: turnover and roll counting, net returns, exclusions, the drawdown and refresh logic on hand-built inputs, and checks on the real data that Basis-Momentum Monitor's returns equal Table 1's High4−Low4 exactly. |
 
 ### What it adds
 
 | Question | Output (`_output/extension/`) | Dashboard |
 |---|---|---|
-| What does the signal hold now? | `monitor_current_positions.csv` | BM Monitor |
-| Is it still working? | `monitor_tracking.csv`: paper sample, since 2014, since publication (2019), last 36 and 12 months; `monitor_cumulative.png` with a 60-month rolling t statistic | BM Monitor |
+| What does the signal hold now? | `monitor_current_positions.csv` | Monitor |
+| Is it still working? | `monitor_tracking.csv`: paper sample, since 2014, since publication (2019), last 36 and 12 months; `monitor_cumulative.png` with a 60-month rolling t statistic | Monitor |
 | Can you trade it? | `costs_net_returns.csv` / `.png`: turnover on contracts (a roll is a trade), net returns for 0–50 bps per unit traded, break-even cost | Trading Costs (cost slider) |
 | Is it fragile? | `robustness_exclusions.csv` / `.png`: without each commodity, each sector, or the five thinnest markets | Robustness (live: drop any commodities, pick any window) |
-| When did it fail, and why? | `case_study_drawdown.csv`, `case_study_contributions.csv`, `case_study_drawdown.png` | BM Monitor (case study) |
+| When did it fail, and why? | `case_study_drawdown.csv`, `case_study_contributions.csv`, `case_study_drawdown.png` | Monitor (case study) |
 
 ### What we found
 
@@ -241,7 +241,7 @@ is ranked by total open interest in contracts, which differ in size across
 commodities. Sector membership follows the paper's sector names, with cotton and
 lumber assigned to industrial materials by us.
 
-Method, outputs and tests: [BM Monitor methods](docs_src/site/extension_methodology.md).
+Method, outputs and tests: [Basis-Momentum Monitor methods](docs_src/site/extension_methodology.md).
 Code: `src/extension_analysis.py` (analysis), `src/run_extension.py` (outputs),
 `src/refresh_monitor.py` (refresh), `dashboard/app.py` (tabs).
 

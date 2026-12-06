@@ -1,6 +1,6 @@
-# BM Monitor: the extension
+# Basis-Momentum Monitor: the extension
 
-BM Monitor is a basis-momentum monitor with trading costs, robustness checks and
+The Basis-Momentum Monitor tracks the signal's positions and performance, with trading costs, robustness checks and
 two case studies, built on the exact Table 1 sorts.
 
 The paper shows that basis-momentum sorts earned large **gross** returns through

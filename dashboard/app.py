@@ -1,8 +1,10 @@
+"""Basis-Momentum Monitor: the project's interactive dashboard.
 
-"""Interactive Basis-Momentum Explorer.
-
-Reads the panel, returns and signals written by ``src/build_futures_dataset.py``
-(run ``doit futures_dataset`` first). Start with ``streamlit run dashboard/app.py``.
+Three monitor tabs (positions and tracking, trading costs, robustness) read the
+outputs of ``src/run_extension.py`` (``doit extension``); four explorer tabs
+(curves, returns, signals, rankings) read the shared panel, returns and signals
+from ``src/build_futures_dataset.py``. Run ``doit`` first, then
+``streamlit run dashboard/app.py``.
 """
 
 import sys
@@ -10,6 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 # --------------------------------------------------
@@ -17,14 +20,22 @@ import streamlit as st
 # --------------------------------------------------
 
 st.set_page_config(
-    page_title="Basis-Momentum Explorer",
+    page_title="Basis-Momentum Monitor",
     page_icon="📈",
     layout="wide",
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+import extension_analysis as ext
 from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
+from part2_analysis import signals_and_outcomes
+from part4_config import N_EXTREME
+from settings import END_DATE, config
+
+# Reference palette (categorical slots 1-2), used by every chart that has legs.
+EXT_COLORS = {"nearby": "#2a78d6", "spreading": "#eb6834"}
+EXT_LABELS = {"nearby": "Nearby", "spreading": "Spreading"}
 
 SIGNALS = {
     "Basis": "basis",
@@ -87,12 +98,12 @@ except FileNotFoundError:
 # Header
 # --------------------------------------------------
 
-st.title("Basis-Momentum Explorer")
+st.title("Basis-Momentum Monitor")
 
 st.markdown(
-    "An interactive exploration of commodity futures "
-    "curves, returns, and predictive characteristics "
-    "based on Boons & Prado (2019)."
+    "What the basis-momentum signal of Boons & Prado (2019) holds now, whether it "
+    "still works, whether it survives trading costs, and how robust it is. The last "
+    "four tabs explore the commodity futures curves, returns and signals behind it."
 )
 
 st.caption(
@@ -103,7 +114,8 @@ st.caption(
 # Sidebar controls
 # --------------------------------------------------
 
-st.sidebar.header("Research Settings")
+st.sidebar.header("Explorer settings")
+st.sidebar.caption("Apply to the four explorer tabs (Futures Curves to Commodity Rankings).")
 
 commodity = st.sidebar.selectbox(
     "Commodity",
@@ -138,12 +150,12 @@ signals = signals[
 st.sidebar.divider()
 
 st.sidebar.markdown(
-    "**Data source:** WRDS Datastream"
+    f"**Data:** WRDS Datastream, through {END_DATE:%B %Y}"
 )
 
 st.sidebar.caption(
-    "Historical research prototype. "
-    "Data is loaded locally and is not uploaded to GitHub."
+    "Licensed data stay on this machine and are never committed. "
+    "Refresh with `python src/refresh_monitor.py`."
 )
 
 # --------------------------------------------------
@@ -178,14 +190,14 @@ st.divider()
 # Dashboard tabs
 # --------------------------------------------------
 
-tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
+tab5, tab6, tab7, tab1, tab2, tab3, tab4 = st.tabs([
+    "Monitor",
+    "Trading Costs",
+    "Robustness",
     "Futures Curves",
     "Historical Returns",
     "Signal Explorer",
     "Commodity Rankings",
-    "Monitor",
-    "Trading Costs",
-    "Robustness",
 ])
 
 # --------------------------------------------------
@@ -235,8 +247,8 @@ with tab1:
         )
 
         fig.update_traces(
-            line=dict(width=3),
-            marker=dict(size=10),
+            line={"width": 3},
+            marker={"size": 10},
         )
 
         fig.update_xaxes(
@@ -430,14 +442,15 @@ with tab4:
         == ranking_month
     ].dropna(subset=[signal_column])
 
+    # Same rule as Table 1: sort on the signal, break ties by name.
     rankings = rankings.sort_values(
-        signal_column,
-        ascending=False,
+        [signal_column, "commodity"],
+        ascending=[False, True],
     ).reset_index(drop=True)
 
     rankings["Portfolio"] = "Mid"
 
-    if len(rankings) >= 9:
+    if len(rankings) >= 2 * N_EXTREME:
         rankings.loc[:3, "Portfolio"] = "High4"
         rankings.loc[
             len(rankings) - 4:, "Portfolio"
@@ -452,9 +465,9 @@ with tab4:
         color="Portfolio",
         orientation="h",
         color_discrete_map={
-            "High4": "#16a34a",
-            "Mid": "#94a3b8",
-            "Low4": "#dc2626",
+            "High4": EXT_COLORS["nearby"],
+            "Mid": "#c3c2b7",
+            "Low4": EXT_COLORS["spreading"],
         },
         labels={
             signal_column: characteristic,
@@ -480,15 +493,7 @@ with tab4:
 # (outputs of `doit extension`; see README "Extension")
 # --------------------------------------------------
 
-import plotly.graph_objects as go
-
-import extension_analysis as ext
-from part2_analysis import signals_and_outcomes
-from settings import config
-
 EXT_DIR = Path(config("OUTPUT_DIR")) / "extension"
-EXT_COLORS = {"nearby": "#2a78d6", "spreading": "#eb6834"}
-EXT_LABELS = {"nearby": "Nearby", "spreading": "Spreading"}
 EXT_FILES = [
     "monitor_current_positions", "monitor_tracking", "monitor_rolling",
     "monitor_long_short", "costs_turnover", "costs_net_returns",
@@ -536,7 +541,7 @@ missing_extension = (
 )
 
 with tab5:
-    st.subheader("BM Monitor")
+    st.subheader("Positions and Performance")
     if extension is None:
         st.warning(missing_extension)
     else:

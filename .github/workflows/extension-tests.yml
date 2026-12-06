@@ -1,4 +1,4 @@
-name: BM Monitor (extension) tests
+name: Basis-Momentum Monitor (extension) tests
 on: [push, pull_request]
 jobs:
   test:
