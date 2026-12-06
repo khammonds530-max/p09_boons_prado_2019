@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from table1 import portfolios_from_combined
 
 import extension_analysis as ext
 from settings import config
+from table1 import portfolios_from_combined
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 
