@@ -1,8 +1,9 @@
 """Replicated numbers against the paper, under the tolerance in replication_tolerance.py.
 
 One test per comparison: post-1986 estimates must lie within two of the paper's
-standard errors with agreeing significance; full-sample-only estimates (Tables 4
-and 5) must have the paper's sign where it is significant. The rule was set on
+standard errors and have the paper's statistical significance (both significant
+with the same sign, or both not); full-sample-only estimates (Tables 4 and 5)
+must have the paper's sign where it is significant. The rule was set on
 2026-12-06, after the results were known (see the module docstring); cells
 outside it are listed in KNOWN_DIFFERENCES with the reason, marked as expected
 failures (strict, so a cell that starts passing is reported), never loosened.
@@ -20,15 +21,16 @@ import replication_tolerance as rt
 # Every known difference concerns basis as a predictor of spreading returns (and
 # the momentum coefficient beside it). Basis-momentum itself is within tolerance.
 BASIS_GAP = ("basis predicts spreading returns more strongly in Datastream than in the "
-             "paper's CRB data (see the methodology pages); not explained by the energy "
-             "roll rule or the sample period")
+             "paper's CRB data: outside the band and significant here, not in the paper "
+             "(see the methodology pages); not explained by the energy roll rule or the "
+             "sample period")
 KNOWN_DIFFERENCES = {
     ("1", "Spreading: Basis High4-Low4"): BASIS_GAP,
     ("2", "spreading, (7), basis"): BASIS_GAP,
-    ("2", "nearby, (7), basis"): "basis is not subsumed by basis-momentum in our sample "
-                                 "(12.3 vs 3.6, same sign)",
-    ("2", "spreading, (7), momentum"): "within the 2-SE band but not significant in our "
-                                       "sample, unlike the paper's (t = -2.45)",
+    ("2", "nearby, (7), basis"): "basis is not subsumed by basis-momentum in our sample: "
+                                 "12.3 (t 2.8) vs the paper's 3.6 (t 1.0), same sign",
+    ("2", "spreading, (7), momentum"): "within the 2-SE band but not significant here "
+                                       "(t -0.6), unlike the paper's (t -2.45)",
 }
 
 
@@ -54,11 +56,22 @@ def test_significant_paper_estimate_needs_significance_and_sign():
     assert rt.judge(rows(paper_value=1.0, paper_t=1.0, ours=-0.5, our_t=-0.3)).passes.item()
 
 
+def test_insignificant_paper_estimate_must_stay_insignificant():
+    """Same significance both ways: a paper t of 1.0 must not become significant."""
+    paper = {"paper_value": 1.0, "paper_t": 1.0}  # SE 1, band 1 +/- 2
+    assert rt.judge(rows(ours=1.5, our_t=1.2, **paper)).passes.item()
+    judged = rt.judge(rows(ours=2.5, our_t=2.5, **paper))
+    assert judged.within_band.item() and not judged.same_significance.item()
+    assert not judged.passes.item()
+
+
 def test_full_sample_values_compare_signs_only():
     sign = {"check": "sign"}
     assert rt.judge(rows(ours=1.0, our_t=0.5, **sign)).passes.item()  # far below, same sign
     assert not rt.judge(rows(ours=-1.0, our_t=-0.5, **sign)).passes.item()
     assert rt.judge(rows(paper_t=1.0, ours=-3.0, our_t=-2.0, **sign)).passes.item()  # not signif.
+    # Significance is reported for full-sample values but not required.
+    assert not rt.judge(rows(ours=1.0, our_t=0.5, **sign)).same_significance.item()
     assert np.isnan(rt.judge(rows(**sign)).tolerance.item())
 
 
@@ -105,4 +118,5 @@ def test_replicated_value_matches_the_paper(row):
     if row.check == "2 SE":
         assert abs(row.ours - row.paper_value) <= row.tolerance, (
             f"{row.ours:.2f} vs paper {row.paper_value:.2f} (band +/- {row.tolerance:.2f})")
-    assert row.passes, f"significance or sign disagrees: ours t = {row.our_t:.2f}"
+    assert row.passes, (f"significance or sign differs: ours t = {row.our_t:.2f}, "
+                        f"paper t = {row.paper_t:.2f}")

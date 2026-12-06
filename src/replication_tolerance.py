@@ -7,12 +7,14 @@ tolerance. Two kinds of paper numbers exist:
   portfolio means (2017 manuscript, ``data_manual/paper_table1_post1986.csv``),
   Table 2 model (7) and the Table 9 alphas (``run_table2_table9.paper_targets``).
   A point estimate passes if it lies within ``SE_MULTIPLE`` of the paper's own
-  standard errors (SE = paper value / paper t), the paper's 95% band. Where the
-  paper's estimate is significant (|t| >= ``T_SIGNIFICANT``), ours must have the
-  same sign and be significant too.
+  standard errors (SE = paper value / paper t), the paper's 95% band, **and** has
+  the same statistical significance as the paper's (|t| >= ``T_SIGNIFICANT``):
+  both significant with the same sign, or both not significant.
 * **Full-sample values only** (1960-2014): Tables 4 and 5. Our sample is 26
-  years shorter, so only the sign is compared, wherever the paper's |t| >=
-  ``T_SIGNIFICANT``.
+  years shorter, so only the sign is required, wherever the paper's |t| >=
+  ``T_SIGNIFICANT``. Significance is reported for these but not required: a t
+  statistic grows with the sample length, so a shorter sample is expected to be
+  less significant.
 
 The rule was set on 2026-12-06, after the replication results were known (the
 rubric asks for tolerances fixed in advance, which was no longer possible). It
@@ -54,13 +56,15 @@ def judge(frame):
     same_sign = np.sign(out.ours) == np.sign(out.paper_value)
     within = (out.ours - out.paper_value).abs() <= out.tolerance
     our_significant = out.our_t.abs() >= T_SIGNIFICANT
+    # Same statistical significance: both significant with the same sign, or
+    # both not significant. Required where the samples match (post-1986);
+    # reported, not required, against the paper's longer full sample.
+    same_significance = np.where(significant, our_significant & same_sign, ~our_significant)
     out["within_band"] = np.where(out.check.eq("2 SE"), within, np.nan)
-    out["significance_agrees"] = np.where(
-        significant, same_sign & (our_significant | out.check.eq("sign")), np.nan
-    )
+    out["same_significance"] = same_significance
     out["passes"] = np.where(
         out.check.eq("2 SE"),
-        within & (~significant | (same_sign & our_significant)),
+        within & same_significance,
         ~significant | same_sign,
     )
     return out
@@ -147,13 +151,15 @@ def build_comparison(output_dir=OUTPUT_DIR, table1_targets=TABLE1_TARGETS):
 def latex_table(frame):
     """Booktabs table of the post-1986 comparisons for the report."""
     post = frame.loc[frame.check.eq("2 SE")]
-    lines = [r"\begin{tabular}{llrrrrl}", r"\toprule",
-             r"Table & Statistic & Paper & (t) & Ours & (t) & Within 2 SE \\", r"\midrule"]
+    lines = [r"\begin{tabular}{llrrrrll}", r"\toprule",
+             r"Table & Statistic & Paper & (t) & Ours & (t) & Within 2 SE & Same significance \\",
+             r"\midrule"]
     for row in post.itertuples(index=False):
-        mark = "yes" if row.passes else "no"
+        band = "yes" if row.within_band else "no"
+        signif = "yes" if row.same_significance else "no"
         item = row.item.replace("_", r"\_").replace("%", r"\%")
         lines.append(f"{row.table} & {item} & {row.paper_value:.2f} & ({row.paper_t:.2f}) & "
-                     f"{row.ours:.2f} & ({row.our_t:.2f}) & {mark} \\\\")
+                     f"{row.ours:.2f} & ({row.our_t:.2f}) & {band} & {signif} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}", ""]
     return "\n".join(lines)
 
@@ -162,6 +168,7 @@ def summary_text(frame):
     """Generated summary of how many comparisons pass."""
     post = frame.loc[frame.check.eq("2 SE")]
     sign = frame.loc[frame.check.eq("sign") & frame.paper_t.abs().ge(T_SIGNIFICANT)]
+    full = frame.loc[frame.check.eq("sign")]
     failing = post.loc[~post.passes.astype(bool), ["table", "item"]]
     failing_signs = sign.loc[~sign.passes.astype(bool), ["table", "item"]]
     listed = "; ".join(f"Table {r.table} {r.item}" for r in failing.itertuples()) or "none"
@@ -170,10 +177,13 @@ def summary_text(frame):
         "# Replication against the paper",
         "",
         (f"- Post-1986 estimates (Tables 1, 2, 9): {int(post.passes.sum())} of {len(post)} lie "
-        f"within {SE_MULTIPLE:g} paper standard errors with agreeing significance. "
+        f"within {SE_MULTIPLE:g} paper standard errors with the paper's statistical "
+        f"significance (both significant, same sign, or both not). "
         f"Outside: {listed}."),
         (f"- Full-sample-only estimates (Tables 4, 5), sign where the paper is significant: "
         f"{int(sign.passes.sum())} of {len(sign)} agree. Disagree: {listed_signs}."),
+        (f"- Same significance as the paper's 1960-2014 estimates (reported, not required; "
+         f"our sample is 26 years shorter): {int(full.same_significance.sum())} of {len(full)}."),
         "",
     ])
 

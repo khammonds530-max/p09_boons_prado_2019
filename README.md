@@ -180,16 +180,18 @@ gap (Rough Rice, 1987-11, recorded in `_output/regressions/cross_checks.csv`).
 
 - **Post-1986 values** (same sample as ours: Table 1's portfolio means, Table 2
   model (7), Table 9 alphas): within **two of the paper's standard errors**
-  (paper value / paper t), and significant with the same sign wherever the
-  paper's estimate is significant.
+  (paper value / paper t), **and the same statistical significance** as the
+  paper (|t| ≥ 1.96 in both with the same sign, or below 1.96 in both).
 - **Full-sample-only values** (Tables 4 and 5, 1960–2014): the paper's sign,
-  wherever it is significant; our sample is 26 years shorter.
+  wherever it is significant. Significance is reported but not required there,
+  because our sample is 26 years shorter and t statistics grow with sample length.
 
 **Result:** 18 of 22 post-1986 estimates and all 24 full-sample signs pass,
 including every basis-momentum estimate and all Table 9 alphas. The four known
 differences all concern basis as a predictor of spreading returns (Table 1 basis
-spreading High4–Low4; Table 2 basis coefficients; Table 2 spreading momentum,
-in the band but not significant). They are marked as expected failures with
+spreading High4–Low4 and the Table 2 basis coefficients are significant here but
+not in the paper; Table 2 spreading momentum is in the band but not significant
+here, unlike in the paper). They are marked as expected failures with
 their reasons, not loosened. The rule was set on 2026-12-06, after the results
 were known; it is the conventional 95% band applied to every statistic alike.
 
