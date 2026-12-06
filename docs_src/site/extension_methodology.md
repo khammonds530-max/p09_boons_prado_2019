@@ -15,7 +15,7 @@ three answers the paper does not give:
    the thinnest markets?
 
 The extension answers all three with the exact Table 1 sorts
-(`part2_analysis.portfolios_from_combined`), so every number lines up with the
+(`table1.portfolios_from_combined`), so every number lines up with the
 replication. Results are in `_output/extension/` and in three dashboard tabs
 (`streamlit run dashboard/app.py`: Monitor, Trading Costs, Robustness).
 

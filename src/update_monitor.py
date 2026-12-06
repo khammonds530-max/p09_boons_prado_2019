@@ -13,7 +13,7 @@ import pandas as pd
 from filelock import FileLock, Timeout
 
 from settings import config
-from datastream_config import SERIES_FILE
+from data_config import SERIES_FILE
 from pull_datastream_futures import (
     build_query,
     tidy_types,

@@ -1,7 +1,7 @@
 """Tests for the extension: monitor, trading costs and robustness.
 
 Unit tests build small frames by hand and run in CI. The validation tests read
-the files written by ``doit part2 extension`` and skip, saying what to run,
+the files written by ``doit table1 extension`` and skip, saying what to run,
 when those files are missing.
 """
 
@@ -12,14 +12,15 @@ import pandas as pd
 import pytest
 
 import extension_analysis as ext
-from part2_analysis import portfolios_from_combined
+from data_config import load_universe
 from settings import config
+from table1 import portfolios_from_combined
 
 OUTPUT_DIR = Path(config("OUTPUT_DIR"))
 
 
 def memberships(rows):
-    """(month, portfolio, commodity) tuples as a Part 2 membership frame."""
+    """(month, portfolio, commodity) tuples as a Table 1 membership frame."""
     frame = pd.DataFrame(rows, columns=["month", "portfolio", "commodity"])
     frame["signal"] = "bm12"
     frame["signal_value"] = 0.0
@@ -161,7 +162,7 @@ def test_thinnest_markets_have_the_lowest_total_open_interest():
 
 def test_every_commodity_belongs_to_exactly_one_sector():
     members = [c for group in ext.SECTORS.values() for c in group]
-    universe = pd.read_csv(Path(__file__).resolve().parents[1] / "data_manual/part4_commodities.csv")
+    universe = load_universe()
     assert sorted(members) == sorted(universe.commodity)
 
 
@@ -221,7 +222,7 @@ def test_refresh_check_changes_nothing(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Validation against the replicated Table 1 (needs `doit part2 extension`)
+# Validation against the replicated Table 1 (needs `doit table1 extension`)
 # ---------------------------------------------------------------------------
 
 
@@ -229,15 +230,15 @@ def outputs_or_skip(*paths):
     """Skip the test, naming the first missing output, unless all exist."""
     missing = [p for p in paths if not p.exists()]
     if missing:
-        pytest.skip(f"Run `doit part2 extension` first (missing {missing[0].name})")
+        pytest.skip(f"Run `doit table1 extension` first (missing {missing[0].name})")
 
 
 def test_monitor_series_equals_table1_high4_low4():
     """Tolerance (fixed in advance): identical to 1e-12 in every common month."""
-    part2 = OUTPUT_DIR / "part2" / "monthly_portfolio_returns.csv"
+    table1_file = OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"
     mine = OUTPUT_DIR / "extension" / "monitor_long_short.csv"
-    outputs_or_skip(part2, mine)
-    table1 = pd.read_csv(part2, dtype={"holding_month": str})
+    outputs_or_skip(table1_file, mine)
+    table1 = pd.read_csv(table1_file, dtype={"holding_month": str})
     table1 = table1.loc[table1.signal.eq("bm12") & table1.portfolio.eq("High4-Low4")]
     table1 = table1.pivot(index="holding_month", columns="metric", values="value")
     monitor = pd.read_csv(mine, dtype={"holding_month": str}).set_index("holding_month")
@@ -251,10 +252,10 @@ def test_monitor_series_equals_table1_high4_low4():
 
 def test_robustness_baseline_equals_table1_statistics():
     """Tolerance (fixed in advance): the baseline row matches Table 1 to 1e-9."""
-    part2 = OUTPUT_DIR / "part2" / "table1_statistics.csv"
+    table1_file = OUTPUT_DIR / "table1" / "table1_statistics.csv"
     mine = OUTPUT_DIR / "extension" / "robustness_exclusions.csv"
-    outputs_or_skip(part2, mine)
-    table1 = pd.read_csv(part2)
+    outputs_or_skip(table1_file, mine)
+    table1 = pd.read_csv(table1_file)
     table1 = table1.loc[table1.period.eq("paper_comparison") & table1.signal.eq("bm12")
                         & table1.portfolio.eq("High4-Low4")].set_index("metric")
     robust = pd.read_csv(mine)

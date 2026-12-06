@@ -1,19 +1,28 @@
-"""Run or update the project. This file uses the `doit` Python package. It works
-like a Makefile, but is Python-based
+"""The project pipeline: run ``doit`` to build everything, from the data pull to the report.
 
+Common commands::
+
+    doit                    # build or update everything (only what changed reruns)
+    doit list               # every task, with a one-line description
+    doit list --status      # which tasks are up to date (U) and which will run (R)
+    doit table2             # build one exhibit (and whatever it depends on)
+    doit forget table2      # make doit treat a task as out of date
+
+How doit decides what to rerun: each task lists its input files (``file_dep``)
+and output files (``targets``). doit stores a hash of every input after a
+successful run (in ``.doit-db.sqlite``) and reruns a task only when an input's
+content changes or a target is missing. ``code_deps`` lists the code a task runs,
+including every project module it imports. Nothing in this file needs editing to
+run the project: credentials and folders go in ``.env``, and the data window in
+``src/settings.py``.
 """
 
-#######################################
-## Configuration and Helpers for PyDoit
-#######################################
-## Make sure the src folder is in the path
-import sys
-
-sys.path.insert(1, "./src/")
-
 import shutil
+import sys
 from os import environ
 from pathlib import Path
+
+sys.path.insert(1, "./src/")
 
 from settings import config
 
@@ -23,61 +32,79 @@ DOIT_CONFIG = {
     "default_tasks": [
         "futures_overview",
         "futures_validation",
-        "part2",
-        "part4",
-        "regressions",
+        "table1",
+        "figure1",
+        "table2",
+        "table4",
+        "table5",
+        "table9",
+        "replication_tolerance",
+        "basis_diagnostic",
+        "update",
         "extension",
+        "report_tables",
+        "compile_latex_docs",
     ],
 }
 
-BASE_DIR = config("BASE_DIR")
 DATA_DIR = config("DATA_DIR")
-MANUAL_DATA_DIR = config("MANUAL_DATA_DIR")
 OUTPUT_DIR = config("OUTPUT_DIR")
-OS_TYPE = config("OS_TYPE")
-USER = config("USER")
 
-## Helpers for handling Jupyter Notebook tasks
+# Quiet a debugger warning when notebooks are executed.
 environ["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"
 
-# fmt: off
-## Helper functions for automatic execution of Jupyter notebooks
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+# Paths are quoted: the project folder may contain spaces.
 def jupyter_execute_notebook(notebook_path):
-    return f"jupyter nbconvert --execute --to notebook --ClearMetadataPreprocessor.enabled=True --inplace {notebook_path}"
+    """Command that runs a notebook in place."""
+    return ("jupyter nbconvert --execute --to notebook "
+            f'--ClearMetadataPreprocessor.enabled=True --inplace "{notebook_path}"')
+
+
 def jupyter_to_html(notebook_path, output_dir=OUTPUT_DIR):
-    return f"jupyter nbconvert --to html --output-dir={output_dir} {notebook_path}"
-def jupyter_to_md(notebook_path, output_dir=OUTPUT_DIR):
-    """Requires jupytext"""
-    return f"jupytext --to markdown --output-dir={output_dir} {notebook_path}"
-def jupyter_clear_output(notebook_path):
-    """Clear the output of a notebook"""
-    return f"jupyter nbconvert --ClearOutputPreprocessor.enabled=True --ClearMetadataPreprocessor.enabled=True --inplace {notebook_path}"
-# fmt: on
+    """Command that renders a notebook to HTML."""
+    return f'jupyter nbconvert --to html --output-dir="{output_dir}" "{notebook_path}"'
 
 
-def mv(from_path, to_path):
-    """Move a file to a folder"""
-    from_path = Path(from_path)
-    to_path = Path(to_path)
-    to_path.mkdir(parents=True, exist_ok=True)
-    if OS_TYPE == "nix":
-        command = f"mv {from_path} {to_path}"
-    else:
-        command = f"move {from_path} {to_path}"
-    return command
+def mv(from_path, to_folder):
+    """Python action that moves a file into a folder (any operating system)."""
+
+    def move():
+        Path(to_folder).mkdir(parents=True, exist_ok=True)
+        destination = Path(to_folder) / Path(from_path).name
+        destination.unlink(missing_ok=True)  # replace an earlier copy, as `mv` does
+        shutil.move(str(from_path), str(destination))
+
+    return move
 
 
-def copy_file(origin_path, destination_path, mkdir=True):
-    """Create a Python action for copying a file."""
+def code_deps(*scripts):
+    """The scripts and every project module they import, directly or indirectly.
 
-    def _copy_file():
-        origin = Path(origin_path)
-        dest = Path(destination_path)
-        if mkdir:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origin, dest)
+    Read from the source with ``ast``, so a task reruns whenever any code it
+    runs changes, without a hand-maintained list of files.
+    """
+    import ast
 
-    return _copy_file
+    src = Path("src")
+    local = {path.stem for path in src.glob("*.py")}
+    seen, todo = set(), list(scripts)
+    while todo:
+        module = todo.pop()
+        if module in seen:
+            continue
+        seen.add(module)
+        tree = ast.parse((src / f"{module}.py").read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                todo += [a.name.split(".")[0] for a in node.names if a.name.split(".")[0] in local]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] in local:
+                todo.append(node.module.split(".")[0])
+    return [f"src/{module}.py" for module in sorted(seen)]
 
 
 ##################################
@@ -106,7 +133,7 @@ def task_futures_pull():
 
 def task_futures_databento_pull():
     """Download Databento month-end settlements (CME) or reuse the local cache."""
-    from datastream_config import (
+    from data_config import (
         DATABENTO_DEFINITIONS_FILE,
         DATABENTO_MANIFEST_FILE,
         DATABENTO_SETTLEMENTS_FILE,
@@ -122,7 +149,7 @@ def task_futures_databento_pull():
 
 def databento_clean_files():
     """The clean Databento file of each CME commodity."""
-    from datastream_config import DATABENTO_CLEAN_DIR, clean_path, load_series_map
+    from data_config import DATABENTO_CLEAN_DIR, clean_path, load_series_map
     from pull_databento_futures import databento_roots
 
     return [clean_path(t, DATABENTO_CLEAN_DIR)
@@ -131,16 +158,15 @@ def databento_clean_files():
 
 def datastream_clean_files():
     """The clean Datastream file of each commodity."""
-    import pandas as pd
 
-    from datastream_config import DATASTREAM_CLEAN_DIR, UNIVERSE_FILE, clean_path
+    from data_config import DATASTREAM_CLEAN_DIR, clean_path, load_universe
 
-    return [clean_path(t, DATASTREAM_CLEAN_DIR) for t in pd.read_csv(UNIVERSE_FILE).ticker]
+    return [clean_path(t, DATASTREAM_CLEAN_DIR) for t in load_universe().ticker]
 
 
 def task_futures_databento_clean():
     """Tidy the Databento settlements into the contract-month schema."""
-    from datastream_config import (
+    from data_config import (
         DATABENTO_DEFINITIONS_FILE,
         DATABENTO_SETTLEMENTS_FILE,
         SERIES_FILE,
@@ -149,9 +175,7 @@ def task_futures_databento_clean():
     return {
         "actions": ["python ./src/clean_databento_futures.py"],
         "task_dep": ["futures_databento_pull"],
-        "file_dep": ["src/clean_databento_futures.py", "src/pull_databento_futures.py",
-                     "src/clean_datastream_futures.py", "src/datastream_config.py",
-                     SERIES_FILE, DATABENTO_SETTLEMENTS_FILE, DATABENTO_DEFINITIONS_FILE],
+        "file_dep": [*code_deps("clean_databento_futures"), SERIES_FILE, DATABENTO_SETTLEMENTS_FILE, DATABENTO_DEFINITIONS_FILE],
         "targets": databento_clean_files(),
         "clean": True,
     }
@@ -159,16 +183,15 @@ def task_futures_databento_clean():
 
 def task_futures_combine():
     """Datastream through its last complete month, then Databento for CME commodities."""
-    import pandas as pd
 
-    from datastream_config import SOURCES_FILE, UNIVERSE_FILE, clean_path
+    from data_config import SERIES_FILE, SOURCES_FILE, clean_path, load_universe
 
     return {
         "actions": ["python ./src/combine_futures_sources.py"],
         "task_dep": ["futures_clean", "futures_databento_clean"],
-        "file_dep": ["src/combine_futures_sources.py", "src/datastream_config.py", UNIVERSE_FILE]
+        "file_dep": [*code_deps("combine_futures_sources"), SERIES_FILE]
                     + datastream_clean_files() + databento_clean_files(),
-        "targets": [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [SOURCES_FILE],
+        "targets": [clean_path(t) for t in load_universe().ticker] + [SOURCES_FILE],
         "clean": True,
     }
 
@@ -179,9 +202,7 @@ def task_futures_validation():
     return {
         "actions": ["python ./src/validate_databento.py"],
         "task_dep": ["futures_clean", "futures_databento_clean"],
-        "file_dep": ["src/validate_databento.py", "src/build_futures_dataset.py",
-                     "src/build_futures_panel.py", "src/build_futures_returns.py",
-                     "src/datastream_config.py"]
+        "file_dep": [*code_deps("validate_databento")]
                     + datastream_clean_files() + databento_clean_files(),
         "targets": [validation / n for n in ["databento_validation.csv",
                                              "databento_exceptions.csv",
@@ -193,11 +214,10 @@ def task_futures_validation():
 def task_futures_clean():
     """Splice and tidy the pulled Datastream series into one file per commodity."""
 
-    from datastream_config import (
+    from data_config import (
         COVERAGE_FILE,
         MANIFEST_FILE,
         SERIES_FILE,
-        UNIVERSE_FILE,
         load_series_map,
         raw_path,
     )
@@ -206,8 +226,7 @@ def task_futures_clean():
     return {
         "actions": ["python ./src/clean_datastream_futures.py"],
         "task_dep": ["futures_pull"],
-        "file_dep": ["src/clean_datastream_futures.py", "src/datastream_config.py",
-                     SERIES_FILE, UNIVERSE_FILE, MANIFEST_FILE]
+        "file_dep": [*code_deps("clean_datastream_futures"), SERIES_FILE, MANIFEST_FILE]
                     + [raw_path(sid) for sid in series.loc[series.role.eq("use"), "series_id"]],
         "targets": datastream_clean_files() + [COVERAGE_FILE],
         "clean": [],
@@ -216,23 +235,20 @@ def task_futures_clean():
 
 def clean_futures_files():
     """The clean per-commodity files and the manifest, as file_dep for analysis tasks."""
-    import pandas as pd
 
-    from datastream_config import MANIFEST_FILE, UNIVERSE_FILE, clean_path
+    from data_config import MANIFEST_FILE, clean_path, load_universe
 
-    return [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [MANIFEST_FILE]
+    return [clean_path(t) for t in load_universe().ticker] + [MANIFEST_FILE]
 
 
 def task_futures_dataset():
     """Build shared monthly futures panel, returns and signals."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, RETURNS_FILE, SERIES_FILE, SIGNALS_FILE
 
     return {
         "actions": ["python ./src/build_futures_dataset.py"],
         "task_dep": ["futures_combine"],
-        "file_dep": ["src/build_futures_dataset.py", "src/build_futures_panel.py",
-                     "src/build_futures_returns.py", "src/build_futures_signals.py",
-                     "src/datastream_config.py", UNIVERSE_FILE] + clean_futures_files(),
+        "file_dep": [*code_deps("build_futures_dataset"), SERIES_FILE] + clean_futures_files(),
         "targets": [PANEL_FILE, RETURNS_FILE, SIGNALS_FILE],
         "clean": True,
     }
@@ -240,91 +256,189 @@ def task_futures_dataset():
 
 def task_futures_overview():
     """Commodity overview table and data-coverage plot."""
-    from datastream_config import RETURNS_FILE, SIGNALS_FILE
+    from data_config import RETURNS_FILE, SIGNALS_FILE
 
     return {
         "actions": ["python ./src/build_commodity_overview.py",
                     "python ./src/plot_futures_coverage.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/build_commodity_overview.py", "src/plot_futures_coverage.py",
-                     "src/settings.py", RETURNS_FILE, SIGNALS_FILE],
+        "file_dep": [*code_deps("build_commodity_overview", "plot_futures_coverage"), RETURNS_FILE, SIGNALS_FILE],
         "targets": [OUTPUT_DIR / "commodity_overview.csv",
                     OUTPUT_DIR / "futures_data_coverage.png"],
         "clean": True,
     }
 
-def task_part2():
-    """Build Table 1 and Figure 1 from shared futures data."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE
+# ---------------------------------------------------------------------------
+# Exhibits: one task per table and figure, all reading the shared dataset
+# ---------------------------------------------------------------------------
 
-    part2_output = OUTPUT_DIR / "part2"
 
+
+def dataset_files():
+    """The shared signals and returns every exhibit reads."""
+    from data_config import RETURNS_FILE, SIGNALS_FILE
+
+    return [SIGNALS_FILE, RETURNS_FILE]
+
+
+def task_table1():
+    """Table 1: basis-momentum, basis and momentum portfolios."""
+    out = OUTPUT_DIR / "table1"
     return {
-        "actions": ["python ./src/part2_analysis.py"],
+        "actions": ["python ./src/run_table1.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": [
-            "src/part2_analysis.py",
-            "src/part4_analysis.py",
-            "src/part4_config.py",
-            "src/datastream_config.py",
-            "src/settings.py",
-            PANEL_FILE,
-            RETURNS_FILE,
-        ],
-        "targets": [
-            part2_output / name for name in [
-                "monthly_portfolio_returns.csv",
-                "table1_memberships.csv",
-                "table1_statistics.csv",
-                "table1.csv",
-                "table1.html",
-                "table1.tex",
-                "high4_low4.csv",
-                "figure1_all_historical.png",
-            ]
-        ],
+        "file_dep": [*code_deps("run_table1"), *dataset_files()],
+        "targets": [out / name for name in [
+            "monthly_portfolio_returns.csv", "table1_memberships.csv", "table1_statistics.csv",
+            "table1.csv", "table1.html", "table1.tex", "high4_low4.csv"]],
         "clean": True,
     }
 
 
-def task_part4():
-    """Build Tables 4/5, diagnostics, monthly portfolios and paper comparisons."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE
-    from part4_config import DATA_DIR as PART4_DATA
-    from part4_config import OUTPUT_DIR as PART4_OUTPUT
-    from part4_config import UNIVERSE_FILE
-    from run_part4 import main
-
+def task_figure1():
+    """Figure 1: cumulative returns of the Table 1 High4-minus-Low4 portfolios."""
     return {
-        "actions": [main],
+        "actions": ["python ./src/run_figure1.py"],
+        "task_dep": ["table1"],
+        "file_dep": [*code_deps("run_figure1"), OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
+        "targets": [OUTPUT_DIR / "figure1" / "figure1_all_historical.png"],
+        "clean": True,
+    }
+
+
+def task_table2():
+    """Table 2: pooled predictive regressions."""
+    from data_config import MANIFEST_FILE
+
+    out = OUTPUT_DIR / "table2"
+    return {
+        "actions": ["python ./src/run_table2.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": [
-                "src/run_part4.py",
-                "src/part4_analysis.py",
-                "src/part4_config.py",
-                "src/build_futures_signals.py",
-                "src/datastream_config.py",
-                "src/settings.py",
-                UNIVERSE_FILE,
-                PANEL_FILE,
-                RETURNS_FILE,
-            ] + clean_futures_files(),
-        "targets": [PART4_OUTPUT / f"table{n}.{ext}" for n in [4, 5] for ext in ["csv", "tex", "html", "png"]]
-                   + [PART4_OUTPUT / name for name in [
-                       "run_manifest.json", "paper_comparison.csv", "table4_main_statistics.csv",
-                       "table5_statistics.csv", "results.md", "results_macros.tex",
+        "file_dep": [*code_deps("run_table2"), *dataset_files(),
+                     MANIFEST_FILE],
+        "targets": [out / f"{name}.{ext}" for name in ["table2", "table2_panel_c"]
+                    for ext in ["csv", "tex", "html"]]
+                   + [out / name for name in [
+                       "table2_statistics.csv", "table2_restriction_test.csv",
+                       "paper_comparison.csv", "results.md", "table2_macros.tex",
+                       "run_manifest.json"]]
+                   + [DATA_DIR / "table2" / "characteristics.parquet"],
+        "clean": True,
+    }
+
+
+def task_table4():
+    """Table 4: basis-momentum between farther-maturity contracts."""
+    from data_config import MANIFEST_FILE
+
+    out = OUTPUT_DIR / "table4"
+    return {
+        "actions": ["python ./src/run_table4.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": [*code_deps("run_table4"), *dataset_files(), MANIFEST_FILE],
+        "targets": [out / f"table4.{ext}" for ext in ["csv", "tex", "html", "png"]]
+                   + [out / name for name in [
+                       "table4_monthly.csv", "table4_memberships.csv", "table4_statistics.csv",
+                       "table4_main_statistics.csv", "paper_comparison.csv", "run_manifest.json"]],
+        "clean": True,
+    }
+
+
+def task_table5():
+    """Table 5: basis-momentum returns decomposed into spot and roll."""
+    from data_config import MANIFEST_FILE, PANEL_FILE
+
+    out = OUTPUT_DIR / "table5"
+    return {
+        "actions": ["python ./src/run_table5.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": [*code_deps("run_table5"), *dataset_files(), PANEL_FILE, MANIFEST_FILE]
+                    + clean_futures_files(),
+        "targets": [out / f"table5.{ext}" for ext in ["csv", "tex", "html", "png"]]
+                   + [out / name for name in [
                        "coverage_diagnostics.csv", "roll_event_diagnostics.csv",
-                       "decomposition_identity_audit.csv", "table4_statistics.csv",
-                       "table4_monthly.csv", "table5_monthly.csv",
-                       "table4_memberships.csv", "table5_memberships.csv"]]
-                   + [PART4_DATA / f"{name}.parquet" for name in ["panel", "returns", "signals", "components"]],
-        "clean": [],
+                       "table5_monthly.csv", "table5_memberships.csv", "table5_statistics.csv",
+                       "decomposition_identity_audit.csv", "paper_comparison.csv",
+                       "results.md", "table5_macros.tex", "run_manifest.json"]]
+                   + [DATA_DIR / "table5" / "components.parquet"],
+        "clean": True,
+    }
+
+
+def task_table9():
+    """Table 9: basis-momentum factors against two benchmark models."""
+    from data_config import MANIFEST_FILE
+
+    out = OUTPUT_DIR / "table9"
+    tables = ["table9", "table9_panel_a", "table9_correlations"]
+    return {
+        "actions": ["python ./src/run_table9.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": [*code_deps("run_table9"), *dataset_files(), MANIFEST_FILE],
+        "targets": [out / f"{name}.{ext}" for name in tables for ext in ["csv", "tex", "html"]]
+                   + [out / name for name in [
+                       "table9_spanning_statistics.csv", "table9_joint_tests.csv",
+                       "factors_monthly.csv", "factor_memberships.csv", "paper_comparison.csv",
+                       "results.md", "table9_macros.tex", "run_manifest.json"]],
+        "clean": True,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Replication checks, update and extension
+# ---------------------------------------------------------------------------
+
+
+def task_basis_diagnostic():
+    """Diagnostic: which commodities drive basis's power for spreading returns."""
+    from data_config import SERIES_FILE
+
+    out = OUTPUT_DIR / "replication"
+    return {
+        "actions": ["python ./src/basis_spreading_diagnostic.py"],
+        "task_dep": ["futures_dataset"],
+        "file_dep": [*code_deps("basis_spreading_diagnostic"), SERIES_FILE,
+                     *dataset_files()] + clean_futures_files(),
+        "targets": [out / "basis_spreading_diagnostic.csv", out / "basis_spreading_diagnostic.tex"],
+        "clean": True,
+    }
+
+
+def task_update():
+    """The update: Table 1 sorts after the paper's sample and after publication."""
+    update = OUTPUT_DIR / "update"
+    return {
+        "actions": ["python ./src/run_update.py"],
+        "task_dep": ["table1"],
+        "file_dep": [*code_deps("run_update"), OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
+        "targets": [update / n for n in ["update_table.csv", "update_table.tex",
+                                         "update_cumulative.png", "update_macros.tex",
+                                         "results.md"]],
+        "clean": True,
+    }
+
+
+def task_replication_tolerance():
+    """Compare every replicated number with the paper under one stated tolerance."""
+    replication = OUTPUT_DIR / "replication"
+    return {
+        "actions": ["python ./src/replication_tolerance.py"],
+        "task_dep": ["table1", "table2", "table4", "table5", "table9"],
+        "file_dep": [*code_deps("replication_tolerance"),
+            OUTPUT_DIR / "table1" / "table1_statistics.csv",
+            *[OUTPUT_DIR / name / "paper_comparison.csv"
+              for name in ["table2", "table4", "table5", "table9"]],
+            OUTPUT_DIR / "table9" / "factors_monthly.csv",
+            OUTPUT_DIR / "table5" / "table5_monthly.csv",],
+        "targets": [replication / n for n in ["tolerance_table.csv", "tolerance_table.tex",
+                                              "results.md", "cross_checks.csv"]],
+        "clean": True,
     }
 
 
 def task_extension():
     """Build Basis-Momentum Monitor (the extension): monitor, trading costs, robustness, case studies."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, SERIES_FILE
 
     names = [
         "monitor_current_positions.csv", "monitor_tracking.csv", "monitor_rolling.csv",
@@ -336,101 +450,13 @@ def task_extension():
     return {
         "actions": ["python ./src/run_extension.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": [
-            "src/run_extension.py",
-            "src/extension_analysis.py",
-            "src/part2_analysis.py",
-            "src/part4_analysis.py",
-            "src/part4_config.py",
-            "src/datastream_config.py",
-            "src/settings.py",
-            UNIVERSE_FILE,
+        "file_dep": [*code_deps("run_extension"), SERIES_FILE,
             PANEL_FILE,
-            RETURNS_FILE,
-        ] + clean_futures_files(),
+            *dataset_files(),] + clean_futures_files(),
         "targets": [OUTPUT_DIR / "extension" / name for name in names],
         "clean": True,
     }
 
-
-def task_regressions():
-    """Build Table 2 and Table 9 using shared futures returns."""
-    from datastream_config import MANIFEST_FILE, RETURNS_FILE
-    from part4_config import DATA_DIR as PART4_DATA
-    from part4_config import OUTPUT_DIR as PART4_OUTPUT
-    from regression_config import DATA_DIR as REG_DATA
-    from regression_config import OUTPUT_DIR as REG_OUTPUT
-
-    tables = ["table2", "table2_panel_c", "table9", "table9_panel_a", "table9_correlations"]
-    return {
-        "actions": ["python ./src/run_table2_table9.py"],
-        # part4 also writes the Part 4 signals/Table 5 series used in cross_checks.csv.
-        "task_dep": ["futures_dataset", "part4"],
-        "file_dep": [
-            "src/run_table2_table9.py",
-            "src/regression_config.py",
-            "src/build_regression_data.py",
-            "src/commodity_factors.py",
-            "src/table2_regressions.py",
-            "src/table9_spanning.py",
-            "src/regression_latex.py",
-            "src/build_futures_signals.py",
-            "src/datastream_config.py",
-            "src/part4_analysis.py",
-            "src/part4_config.py",
-            "src/settings.py",
-            RETURNS_FILE,
-            MANIFEST_FILE,
-            PART4_DATA / "signals.parquet",
-            PART4_OUTPUT / "table5_monthly.csv",
-        ],
-        "targets": [REG_OUTPUT / f"{name}.{ext}" for name in tables for ext in ["csv", "tex", "html"]]
-                   + [REG_OUTPUT / name for name in [
-                       "table2_statistics.csv", "table2_restriction_test.csv",
-                       "table9_spanning_statistics.csv", "table9_joint_tests.csv",
-                       "factors_monthly.csv", "factor_memberships.csv",
-                       "paper_comparison.csv", "paper_comparison_post1986.tex",
-                       "cross_checks.csv", "results.md",
-                       "results_macros.tex", "run_manifest.json"]]
-                   + [REG_DATA / f"{name}.parquet" for name in ["characteristics", "kayla_returns"]],
-        "clean": [],
-    }
-
-
-def task_summary_stats():
-    """Generate summary statistics tables"""
-    file_dep = ["./src/example_table.py"]
-    file_output = [
-        "example_table.tex",
-        "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/example_table.py",
-            "python ./src/pandas_to_latex_demo.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
-def task_example_plot():
-    """Example plots"""
-    file_dep = [Path("./src") / file for file in ["example_plot.py"]]
-    file_output = ["example_plot.png"]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/example_plot.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
 
 def task_update_monitor():
     """Refresh the live soft commodities monitor from WRDS."""
@@ -441,15 +467,12 @@ def task_update_monitor():
     }
 
 notebook_tasks = {
-    "04_part4_analysis.ipynb.py": {
-        "path": "./src/04_part4_analysis.ipynb.py",
-        "file_dep": [OUTPUT_DIR / "part4/table4.csv", OUTPUT_DIR / "part4/table5.csv",
-                     OUTPUT_DIR / "part4/table4_main_statistics.csv", OUTPUT_DIR / "part4/paper_comparison.csv"],
-        "targets": [],
-    },
-    "01_example_notebook_interactive.ipynb.py": {
-        "path": "./src/01_example_notebook_interactive.ipynb.py",
-        "file_dep": [],
+    "table4_table5_tour.ipynb.py": {
+        "path": "./src/table4_table5_tour.ipynb.py",
+        "file_dep": [OUTPUT_DIR / "table4" / "table4.csv", OUTPUT_DIR / "table5" / "table5.csv",
+                     OUTPUT_DIR / "table4" / "table4_main_statistics.csv",
+                     OUTPUT_DIR / "table4" / "paper_comparison.csv",
+                     OUTPUT_DIR / "table5" / "paper_comparison.csv"],
         "targets": [],
     },
 }
@@ -460,15 +483,15 @@ def task_run_notebooks():
     """Preps the notebooks for presentation format.
     Execute notebooks if the script version of it has been changed.
     """
-    for notebook in notebook_tasks.keys():
+    for notebook in notebook_tasks:
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
-        notebook_name = notebook_path.stem  # e.g. "01_example_notebook_interactive"
+        notebook_name = notebook_path.stem  # e.g. "table4_table5_tour.ipynb"
         yield {
             "name": notebook,
             "actions": [
                 """python -c "import sys; from datetime import datetime; print(f'Start """ + notebook + """: {datetime.now()}', file=sys.stderr)" """,
-                f"jupytext --to notebook --output {notebook_path} {pyfile_path}",
+                f'jupytext --to notebook --output "{notebook_path}" "{pyfile_path}"',
                 jupyter_execute_notebook(notebook_path),
                 jupyter_to_html(notebook_path),
                 mv(notebook_path, OUTPUT_DIR),
@@ -491,44 +514,81 @@ def task_run_notebooks():
 ###############################################################
 
 
-def task_compile_latex_docs():
-    """Compile the LaTeX documents to PDFs"""
-    file_dep = [
-        "./reports/report_example.tex",
-        "./reports/my_article_header.sty",
-        "./reports/slides_example.tex",
-        "./reports/my_beamer_header.sty",
-        "./reports/my_common_header.sty",
-        "./reports/report_simple_example.tex",
-        "./reports/slides_simple_example.tex",
-        # Generated inputs. The reports typeset a placeholder for a missing one
-        # instead of failing, so list them here to have doit build them first.
-        OUTPUT_DIR / "example_plot.png",
-        OUTPUT_DIR / "example_table.tex",
-        OUTPUT_DIR / "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [
-        "./reports/report_example.pdf",
-        "./reports/slides_example.pdf",
-        "./reports/report_simple_example.pdf",
-        "./reports/slides_simple_example.pdf",
-    ]
+def task_report_tables():
+    """Generate the numbers and tables the LaTeX report quotes."""
+    out = OUTPUT_DIR / "report"
+    return {
+        "actions": ["python ./src/report_tables.py"],
+        "task_dep": ["futures_combine", "futures_overview", "futures_validation", "table1",
+                     "table2", "table9", "replication_tolerance", "basis_diagnostic", "extension"],
+        "file_dep": [*code_deps("report_tables"),
+            OUTPUT_DIR / "table2" / "paper_comparison.csv",
+            OUTPUT_DIR / "table9" / "paper_comparison.csv",
+            DATA_DIR / "futures" / "sources.csv",
+            OUTPUT_DIR / "commodity_overview.csv",
+            OUTPUT_DIR / "validation" / "databento_validation.csv",
+            OUTPUT_DIR / "replication" / "tolerance_table.csv",
+            OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.csv",
+            OUTPUT_DIR / "table1" / "table1_statistics.csv",
+            OUTPUT_DIR / "extension" / "costs_net_returns.csv",
+            OUTPUT_DIR / "extension" / "case_study_drawdown.csv",
+            OUTPUT_DIR / "extension" / "case_study_contributions.csv",
+            OUTPUT_DIR / "extension" / "robustness_exclusions.csv",
+            OUTPUT_DIR / "extension" / "monitor_current_positions.csv",],
+        "targets": [out / n for n in ["report_macros.tex", "overview_table.tex",
+                                      "validation_table.tex", "table1_layout.tex",
+                                      "paper_comparison_post1986.tex",
+                                      "extension_costs_table.tex",
+                                      "current_positions_table.tex"]],
+        "clean": True,
+    }
 
+
+def task_compile_latex_docs():
+    """Compile the final report (reports/basis_momentum_report.pdf) with XeLaTeX."""
+    report = "./reports/basis_momentum_report.tex"
+    generated = [
+        OUTPUT_DIR / "report" / n for n in [
+            "report_macros.tex", "overview_table.tex", "validation_table.tex",
+            "table1_layout.tex", "paper_comparison_post1986.tex",
+            "extension_costs_table.tex", "current_positions_table.tex"]
+    ] + [
+        OUTPUT_DIR / "update" / "update_macros.tex",
+        OUTPUT_DIR / "update" / "update_table.tex",
+        OUTPUT_DIR / "update" / "update_cumulative.png",
+        OUTPUT_DIR / "replication" / "tolerance_table.tex",
+        OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.tex",
+        *[OUTPUT_DIR / "table2" / f"{name}.tex" for name in ["table2_macros", "table2",
+                                                               "table2_panel_c"]],
+        *[OUTPUT_DIR / "table9" / f"{name}.tex" for name in ["table9_macros", "table9",
+                                                               "table9_panel_a",
+                                                               "table9_correlations"]],
+        OUTPUT_DIR / "table4" / "table4.tex",
+        OUTPUT_DIR / "table5" / "table5.tex",
+        OUTPUT_DIR / "table5" / "table5_macros.tex",
+        OUTPUT_DIR / "futures_data_coverage.png",
+        OUTPUT_DIR / "figure1" / "figure1_all_historical.png",
+        OUTPUT_DIR / "validation" / "databento_validation.png",
+        OUTPUT_DIR / "extension" / "monitor_cumulative.png",
+        OUTPUT_DIR / "extension" / "costs_net_returns.png",
+        OUTPUT_DIR / "extension" / "robustness_exclusions.png",
+        OUTPUT_DIR / "extension" / "case_study_drawdown.png",
+    ]
     return {
         "actions": [
-            # My custom LaTeX templates
-            "latexmk -xelatex -halt-on-error -cd ./reports/report_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/report_example.tex",  # Clean
-            "latexmk -xelatex -halt-on-error -cd ./reports/slides_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_example.tex",  # Clean
-            # Simple templates based on small adjustments to Overleaf templates
-            "latexmk -xelatex -halt-on-error -cd ./reports/report_simple_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/report_simple_example.tex",  # Clean
-            "latexmk -xelatex -halt-on-error -cd ./reports/slides_simple_example.tex",  # Compile
-            "latexmk -xelatex -halt-on-error -c -cd ./reports/slides_simple_example.tex",  # Clean
+            f"latexmk -xelatex -halt-on-error -interaction=nonstopmode -cd {report}",
+            f"latexmk -xelatex -c -cd {report}",  # remove auxiliary files
         ],
-        "targets": targets,
-        "file_dep": file_dep,
+        "task_dep": ["report_tables", "update", "figure1", "table2", "table4", "table5", "table9"],
+        "file_dep": [
+            report,
+            "./reports/table2_table9_section.tex",
+            "./reports/table4_table5_section.tex",
+            "./reports/bibliography.bib",
+            "./reports/my_article_header.sty",
+            "./reports/my_common_header.sty",
+        ] + generated,
+        "targets": ["./reports/basis_momentum_report.pdf"],
         "clean": True,
     }
 
@@ -541,7 +601,7 @@ def task_build_chartbook_site():
     """Compile Sphinx Docs"""
     notebook_scripts = [
         Path(notebook_tasks[notebook]["path"])
-        for notebook in notebook_tasks.keys()
+        for notebook in notebook_tasks
     ]
     file_dep = [
         "./README.md",
@@ -571,7 +631,7 @@ def task_run_pytest():
         import subprocess
 
         result = subprocess.run(
-            ["pytest", f"--junitxml={test_output}"],
+            ["pytest", f"--junitxml={test_output}"], check=False,
         )
         if result.returncode != 0:
             # Remove the XML so doit won't consider the target up-to-date

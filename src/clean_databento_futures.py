@@ -31,7 +31,7 @@ Outputs: ``DATA_DIR/futures/databento/clean/{ticker}_futures.parquet``.
 import pandas as pd
 
 from clean_datastream_futures import CLEAN_COLUMNS
-from datastream_config import (
+from data_config import (
     DATABENTO_CLEAN_DIR,
     DATABENTO_DEFINITIONS_FILE,
     DATABENTO_SETTLEMENTS_FILE,

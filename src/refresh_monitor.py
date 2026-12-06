@@ -29,7 +29,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from datastream_config import complete_month
+from data_config import complete_month
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_FILE = ROOT / "src" / "settings.py"
@@ -71,7 +71,7 @@ def with_end_month(text, month):
 def latest_dates_from_wrds():
     """Last settlement date on WRDS for each commodity's in-use series."""
     sys.path.insert(0, str(ROOT / "src"))
-    from datastream_config import load_series_map
+    from data_config import load_series_map
     from pull_datastream_futures import connect
 
     series = load_series_map()
@@ -98,7 +98,7 @@ def latest_dates_from_databento():
     commodity is as current as the dataset itself.
     """
     sys.path.insert(0, str(ROOT / "src"))
-    from datastream_config import load_series_map
+    from data_config import load_series_map
     from pull_databento_futures import DATASET, client_from_env, databento_roots
 
     end = pd.Timestamp(client_from_env().metadata.get_dataset_range(dataset=DATASET)["end"])
@@ -149,7 +149,9 @@ def main(argv=None):
         print("doit failed; END_DATE was changed. Fix the error, or restore it with "
               "`git checkout src/settings.py`.")
         return result.returncode
-    print((ROOT / "_output" / "extension" / "results.md").read_text())
+    from analysis_config import EXTENSION_DIR
+
+    print((EXTENSION_DIR / "results.md").read_text())
     print(f'Done. Commit the new edition:\n  git add src/settings.py && '
           f'git commit -m "Refresh data through {target}"')
     return 0

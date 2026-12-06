@@ -36,7 +36,7 @@ from datetime import UTC, datetime
 
 import pandas as pd
 
-from datastream_config import MANIFEST_FILE, RAW_DIR, load_series_map, raw_path
+from data_config import MANIFEST_FILE, RAW_DIR, load_series_map, raw_path
 from settings import END_DATE, START_DATE, config
 
 WRDS_USERNAME = config("WRDS_USERNAME", default="")
