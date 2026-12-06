@@ -45,8 +45,8 @@ one row per contract and month with the contract's last settlement in that
 month, which is lossless for her month-end panel and same-contract returns.
 
 The runner directly calls her `build_futures_panel`, `build_monthly_returns`
-and `calculate_basis` functions, without changing their source files. Her
-panel is post-roll: contract month must be strictly after formation month t+2.
+and `calculate_basis` functions. Her panel is post-roll: both the delivery month
+and the last trading day must be strictly after formation month t+2.
 The same selected contract is repriced at t+1. The return stored at t is the
 forward holding-period return, not the return already known at t.
 
@@ -83,7 +83,8 @@ exact N and date ranges per metric are in `table4_main_statistics.csv`.
 
 At formation t, identify last month's selected first contract using an exact
 calendar-month join. If it differs from the newly selected first contract,
-verify that the old contract expires in t+2, and retrieve the old price on the
+verify that the old contract's delivery or expiry month is t+2 (energy
+contracts expire the month before delivery), and retrieve the old price on the
 **same exact date** as the new contract's price. Then:
 
 ```

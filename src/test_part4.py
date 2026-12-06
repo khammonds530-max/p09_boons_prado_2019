@@ -84,6 +84,9 @@ def roll_fixture(same=False):
                 pd.Period("2020-05" if same else "2020-04"),
                 pd.Period("2020-05"),
             ],
+            "lasttrddate": pd.to_datetime(
+                ["2020-05-20" if same else "2020-04-20", "2020-05-20"]
+            ),
             "date_": pd.to_datetime(["2020-01-31", "2020-02-28"]),
             "settlement": [100.0, 100.0],
         }
@@ -124,9 +127,20 @@ def test_missing_old_quote_is_not_zero_roll():
 def test_unexpected_change_is_flagged_not_treated_as_paper_roll():
     raw, panel, ret = roll_fixture()
     panel.loc[0, "contract_month"] = pd.Period("2020-06")
+    panel.loc[0, "lasttrddate"] = pd.Timestamp("2020-06-20")
     result = decomposition(raw, panel, ret).iloc[-1]
     assert result.roll_status == "unexpected_contract_change"
     assert pd.isna(result.roll_return)
+
+
+def test_energy_roll_on_expiry_month_is_a_paper_roll():
+    """An energy contract delivers in t+3 but expires in t+2: a regular roll."""
+    raw, panel, ret = roll_fixture()
+    panel.loc[0, "contract_month"] = pd.Period("2020-05")
+    panel.loc[0, "lasttrddate"] = pd.Timestamp("2020-04-21")
+    result = decomposition(raw, panel, ret).iloc[-1]
+    assert result.roll_status == "ok"
+    assert result.roll_return == pytest.approx(0.02)
 
 
 def test_return_follows_contract_not_next_month_rank():
@@ -156,6 +170,39 @@ def test_kayla_t_plus_two_selection():
             "contrdate": ["0320", "0420", "0520", "0620", "0720"],
             "lasttrddate": pd.to_datetime(
                 ["2020-03-20", "2020-04-20", "2020-05-20", "2020-06-20", "2020-07-20"]
+            ),
+        }
+    )
+    result = build_futures_panel(raw)
+    assert result.futcode.tolist() == ["APR", "MAY", "JUN", "JUL"]
+
+
+def test_energy_contract_expiring_in_t_plus_two_is_skipped():
+    """Crude-style contracts expire the month before delivery (paper: expiry > t+2)."""
+    raw = pd.DataFrame(
+        {
+            "futcode": ["APR", "MAY", "JUN", "JUL", "AUG"],
+            "date_": pd.to_datetime(["2020-01-31"] * 5),
+            "contrdate": ["0420", "0520", "0620", "0720", "0820"],
+            "lasttrddate": pd.to_datetime(
+                ["2020-03-20", "2020-04-21", "2020-05-19", "2020-06-22", "2020-07-21"]
+            ),
+        }
+    )
+    result = build_futures_panel(raw)
+    # APR delivers in t+3 but expires in March (t+2), so the paper skips it.
+    assert result.futcode.tolist() == ["MAY", "JUN", "JUL", "AUG"]
+
+
+def test_contract_delivering_in_t_plus_two_is_skipped_despite_bad_expiry():
+    """A placeholder last trading day after delivery must not let the contract in."""
+    raw = pd.DataFrame(
+        {
+            "futcode": ["MAR", "APR", "MAY", "JUN", "JUL"],
+            "date_": pd.to_datetime(["2020-01-31"] * 5),
+            "contrdate": ["0320", "0420", "0520", "0620", "0720"],
+            "lasttrddate": pd.to_datetime(
+                ["2020-06-30", "2020-04-20", "2020-05-20", "2020-06-20", "2020-07-20"]
             ),
         }
     )

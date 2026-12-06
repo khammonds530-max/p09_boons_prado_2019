@@ -84,12 +84,12 @@ The headline comparable numbers (post-1986) line up closely:
 
 | Statistic | Paper post-1986 | This replication |
 |---|---|---|
-| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.38 (4.11) |
-| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 2.79 (5.30) |
-| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.33 (3.67) |
-| Table 9 BM nearby α, BGR | 12.46 (3.65) | 12.35 (3.73) |
-| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.23 (5.65) |
-| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.34 (4.88) |
+| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.50 (4.06) |
+| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 3.00 (5.38) |
+| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.84 (3.77) |
+| Table 9 BM nearby α, BGR | 12.46 (3.65) | 13.93 (4.07) |
+| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.73 (6.47) |
+| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.99 (5.72) |
 
 This table is written by hand for the reader. The authoritative values come
 from code, in `paper_comparison.csv` and `results.md`.
@@ -104,11 +104,12 @@ per-commodity returns reproduce the paper's Table IA.I: Rough Rice volatility is
 **Differences worth discussing:**
 
 1. **Basis is not subsumed in our sample.** In model (7) the nearby coefficient is
-   12.52 (t 2.85), against the paper's post-1986 3.64 (t 0.96). The gap is about
+   12.31 (t 2.78), against the paper's post-1986 3.64 (t 0.96). The gap is about
    1.5 combined standard errors, with the same sign. A likely cause, not tested
-   here, is a difference between CRB and Datastream curve prices.
+   here, is a difference between CRB and Datastream curve prices. The energy roll
+   rule is not the cause: the coefficient is 12.52 (t 2.85) under the old rule.
 2. **Panel C restriction.** `lambda_M = -lambda_M^T2` is not rejected for nearby
-   returns. For spreading returns the coefficient sum is −0.38, close to the −0.36
+   returns. For spreading returns the coefficient sum is −0.34, close to the −0.36
    implied by the paper's own estimates. The test rejects because that small sum
    is estimated precisely, not because of a sign or magnitude reversal.
 3. **Change in slope is weaker** than in the paper's full sample, and its
@@ -117,8 +118,8 @@ per-commodity returns reproduce the paper's Table IA.I: Rough Rice volatility is
    only, and WRDS Datastream starts around 1977 (1973 for silver, cocoa and orange
    juice), so there is no like-for-like target.
 4. **R² convention.** We report the unadjusted R², which includes the fixed
-   effects. The paper's values match our adjusted R²: 0.17 against 0.16 for
-   nearby and 0.06 against 0.05 for spreading in model (7) post-1986.
+   effects. The paper's values match our adjusted R²: 0.17 against 0.17 for
+   nearby and 0.06 against 0.06 for spreading in model (7) post-1986.
 5. **Coverage.** Gasoline is spliced from HU to RBOB from the January 2007
    contract, as the paper splices "HU/RB" (see the data methods page). Copper
    starts in 1988-07, the earliest COMEX copper on WRDS.
@@ -146,12 +147,31 @@ equals Doris's Table 5 High4 − Low4 series exactly. **To discuss with Kayla:**
 reindexing to a full calendar inside `calculate_basis_momentum`, as Part 4
 does, would remove this case.
 
-**Energy roll rule (also for Kayla).** `build_futures_panel` requires the
-*contract month* to be after t+2, but the paper restricts *expiration* to be
-after t+2. Crude oil, heating oil and gasoline expire in the month before
-delivery, so most selected front contracts expire in t+2; filtering on
-`lasttrddate` instead would change the selected contracts for the energy
-commodities. These functions are left as Kayla wrote them.
+## Roll rule and robustness
+
+The paper rolls out of a contract "if the nth-nearby contract is expiring in
+month t + 2" (Section 2.1), so a contract must expire after t+2.
+`build_futures_panel` requires both the last trading day and the delivery month
+to be after t+2. Crude oil, heating oil and gasoline expire the month before
+delivery; an earlier version filtered on delivery month only, which held their
+first nearby one contract too close to expiry in almost every month. The
+delivery-month condition is kept because Datastream gives a few contracts a last
+trading day after delivery (Gold Dec-2008, Silver Apr-2004). Part 4's roll check
+accepts a roll on either the delivery or the expiry month.
+
+Under the old delivery-month rule the conclusions are the same:
+
+| Statistic | Paper post-1986 | Paper rule (reported) | Delivery-month rule |
+|---|---|---|---|
+| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.50 (4.06) | 8.38 (4.11) |
+| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 3.00 (5.38) | 2.79 (5.30) |
+| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.84 (3.77) | 14.33 (3.67) |
+| Table 9 BM nearby α, BGR | 12.46 (3.65) | 13.93 (4.07) | 12.35 (3.73) |
+| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.73 (6.47) | 5.23 (5.65) |
+| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.99 (5.72) | 4.34 (4.88) |
+
+The delivery-month rule happens to sit closer to the paper's Table 9 alphas.
+We report the paper's stated rule rather than the one that matches better.
 
 ## Outputs
 
