@@ -19,7 +19,7 @@ import pandas as pd
 from analysis_config import BASE_DIR, NW_LAGS, SAMPLE_END, SAMPLE_START
 from analysis_config import TABLE9_DIR as OUTPUT_DIR
 from build_futures_dataset import load
-from data_config import MANIFEST_FILE, RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE
+from data_config import MANIFEST_FILE, RETURNS_FILE, SERIES_FILE, SIGNALS_FILE
 from exhibit_tools import (
     code_hashes,
     file_hash,
@@ -269,7 +269,7 @@ def main():
             "src/build_futures_signals.py", "src/build_futures_dataset.py",
             "src/portfolio_sorts.py", "src/table9.py", "src/run_table9.py",
             "src/exhibit_tools.py", "src/analysis_config.py",
-            str(UNIVERSE_FILE.relative_to(BASE_DIR))]),
+            str(SERIES_FILE.relative_to(BASE_DIR))]),
     }
     (OUTPUT_DIR / "run_manifest.json").write_text(json.dumps(manifest, indent=2))
     print(panel_b.to_string(index=False))

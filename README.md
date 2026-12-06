@@ -258,8 +258,8 @@ src/                  pull_*, clean_* and build_futures_* (data); tableN.py and 
                       configs; test_*.py
 dashboard/app.py      the Basis-Momentum Monitor dashboard (Streamlit)
 reports/              the LaTeX report and its sections
-data_manual/          committed inputs that cannot be pulled: the commodity universe,
-                      the Datastream series map, the paper's Table 1 values
+data_manual/          the one committed input: the Datastream series map, which also
+                      defines the 21 commodities
 docs_src/site/        methods pages (the ChartBook site)
 chartbook.toml        ChartBook registration of dataframes and notebooks
 _data/, _output/      pulled data and generated outputs (git-ignored, rebuilt by doit)

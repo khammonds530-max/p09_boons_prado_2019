@@ -21,7 +21,7 @@ from analysis_config import BASE_DIR, SAMPLE_END, SAMPLE_START
 from analysis_config import TABLE2_DATA_DIR as TABLE2_DATA
 from analysis_config import TABLE2_DIR as OUTPUT_DIR
 from build_futures_dataset import load, to_parquet
-from data_config import MANIFEST_FILE, RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE
+from data_config import MANIFEST_FILE, RETURNS_FILE, SERIES_FILE, SIGNALS_FILE
 from exhibit_tools import (
     code_hashes,
     file_hash,
@@ -303,7 +303,7 @@ def main():
             "src/build_futures_panel.py", "src/build_futures_returns.py",
             "src/build_futures_signals.py", "src/build_futures_dataset.py",
             "src/table2.py", "src/run_table2.py", "src/exhibit_tools.py",
-            "src/analysis_config.py", str(UNIVERSE_FILE.relative_to(BASE_DIR))]),
+            "src/analysis_config.py", str(SERIES_FILE.relative_to(BASE_DIR))]),
         "data_dir": str(TABLE2_DATA.relative_to(BASE_DIR)),
     }
     (OUTPUT_DIR / "run_manifest.json").write_text(json.dumps(manifest, indent=2))

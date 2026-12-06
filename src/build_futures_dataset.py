@@ -35,8 +35,8 @@ from data_config import (
     PANEL_FILE,
     RETURNS_FILE,
     SIGNALS_FILE,
-    UNIVERSE_FILE,
     clean_path,
+    load_universe,
 )
 
 SIGNAL_COLUMNS = ["basis", "momentum", "basis_momentum"]
@@ -81,10 +81,10 @@ def signals_from_returns(returns):
         ["commodity", "month"]).reset_index(drop=True)
 
 
-def build_dataset(universe_file=UNIVERSE_FILE, clean_dir=CLEAN_DIR):
+def build_dataset(clean_dir=CLEAN_DIR):
     """Panel, returns and signals for the 21-commodity universe."""
     panels, returns = [], []
-    for row in pd.read_csv(universe_file).itertuples(index=False):
+    for row in load_universe().itertuples(index=False):
         path = clean_path(row.ticker, clean_dir)
         if not path.exists():
             raise FileNotFoundError(

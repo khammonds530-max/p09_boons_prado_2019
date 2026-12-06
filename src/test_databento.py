@@ -17,9 +17,9 @@ from data_config import (
     CLEAN_DIR,
     DATASTREAM_CLEAN_DIR,
     SOURCES_FILE,
-    UNIVERSE_FILE,
     clean_path,
     load_series_map,
+    load_universe,
 )
 
 # ---------------------------------------------------------------------------
@@ -341,7 +341,7 @@ def test_combined_files_switch_once_and_never_overlap():
     """Datastream rows end where Databento rows begin, for every commodity."""
     need(SOURCES_FILE)
     sources = pd.read_csv(SOURCES_FILE)
-    universe = pd.read_csv(UNIVERSE_FILE)
+    universe = load_universe()
     assert len(sources) == len(universe)
     for row in sources.itertuples(index=False):
         combined = pd.read_parquet(clean_path(row.ticker, CLEAN_DIR))

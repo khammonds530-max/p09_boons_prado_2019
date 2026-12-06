@@ -27,9 +27,9 @@ from build_futures_returns import build_monthly_returns
 from data_config import (
     CLEAN_DIR,
     RAW_DIR,
-    UNIVERSE_FILE,
     clean_path,
     load_series_map,
+    load_universe,
     raw_path,
 )
 
@@ -222,7 +222,7 @@ def test_splice_is_by_contract_so_no_return_crosses_series():
 
 SERIES = load_series_map()
 USE = SERIES[SERIES.role.eq("use")]
-TICKERS = pd.read_csv(UNIVERSE_FILE).ticker.tolist()
+TICKERS = load_universe().ticker.tolist()
 HAVE_RAW = all(raw_path(sid).exists() for sid in SERIES.series_id)
 HAVE_CLEAN = all(clean_path(t).exists() for t in TICKERS)
 needs_raw = pytest.mark.skipif(not HAVE_RAW, reason=f"needs {RAW_DIR}: run `doit futures_pull` (WRDS)")

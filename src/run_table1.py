@@ -7,6 +7,8 @@ statistics by sample period, Table 1 (CSV, HTML, LaTeX) and the
 High4-minus-Low4 factor returns.
 """
 
+import pandas as pd
+
 from analysis_config import SAMPLE_START
 from analysis_config import TABLE1_DIR as OUTPUT_DIR
 from build_futures_dataset import load
@@ -18,6 +20,41 @@ from table1 import (
     portfolio_series,
     select_period,
 )
+
+
+def paper_targets():
+    """The paper's Table 1 for 1986-02 to 2014-02 (2017 manuscript, Panels A and B).
+
+    Annualized average returns (%) and t statistics, transcribed for the
+    comparison with the paper; never used to choose filters.
+    """
+    panels = {
+        "nearby": [
+            ("bm12", "High4", 13.56, 3.82),
+            ("bm12", "Mid", 2.43, 0.98),
+            ("bm12", "Low4", -3.21, -1.09),
+            ("bm12", "High4-Low4", 16.77, 4.23),
+            ("basis", "High4-Low4", -6.07, -1.48),
+            ("momentum", "High4-Low4", 14.53, 2.92),
+        ],
+        "spreading": [
+            ("bm12", "High4", 0.42, 0.61),
+            ("bm12", "Mid", -0.48, -2.0),
+            ("bm12", "Low4", -4.75, -7.42),
+            ("bm12", "High4-Low4", 5.17, 5.6),
+            ("basis", "High4-Low4", 0.27, 0.28),
+            ("momentum", "High4-Low4", 0.36, 0.41),
+        ],
+    }
+    rows = [
+        {"metric": metric, "signal": signal, "portfolio": portfolio, "avg_ret": avg_ret,
+         "t_stat": t_stat,
+         "source": f"Boons and Prado (2017 manuscript) Table 1 Panel {'A' if metric == 'nearby' else 'B'}, "
+                   "sample 1986-02 to 2014-02"}
+        for metric, values in panels.items()
+        for signal, portfolio, avg_ret, t_stat in values
+    ]
+    return pd.DataFrame(rows)
 
 
 def main():

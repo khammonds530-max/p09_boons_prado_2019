@@ -4,7 +4,7 @@ The rubric asks for tests that the replicated numbers match the paper within a
 tolerance. Two kinds of paper numbers exist:
 
 * **Post-1986 values**, for the same sample as ours (1986-2014): Table 1's
-  portfolio means (2017 manuscript, ``data_manual/paper_table1_post1986.csv``),
+  portfolio means (2017 manuscript, ``run_table1.paper_targets``),
   Table 2 model (7) and the Table 9 alphas (``paper_targets`` in ``run_table2``
   and ``run_table9``).
   A point estimate passes if it lies within ``SE_MULTIPLE`` of the paper's own
@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from analysis_config import OUTPUT_DIR, REPLICATION_DIR, T_SIGNIFICANT
-from data_config import PAPER_TABLE1_FILE as TABLE1_TARGETS
+from run_table1 import paper_targets as table1_targets
 
 SE_MULTIPLE = 2.0
 SIGNAL_NAMES = {"bm12": "BM", "basis": "Basis", "momentum": "Momentum"}
@@ -138,11 +138,11 @@ def read_comparisons(output_dir, exhibits):
                      ignore_index=True)
 
 
-def build_comparison(output_dir=OUTPUT_DIR, table1_targets=TABLE1_TARGETS):
+def build_comparison(output_dir=OUTPUT_DIR):
     """Every comparison with the paper, judged under the stated tolerance."""
     frames = [
         table1_comparison(pd.read_csv(output_dir / "table1" / "table1_statistics.csv"),
-                          pd.read_csv(table1_targets)),
+                          table1_targets()),
         post_1986_comparison(read_comparisons(output_dir, ["table2", "table9"])),
         full_sample_comparison(read_comparisons(output_dir, ["table4", "table5"])),
     ]

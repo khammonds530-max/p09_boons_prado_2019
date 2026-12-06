@@ -54,9 +54,6 @@ RETURNS_FILE = FUTURES_DIR / "futures_monthly_returns.parquet"
 SIGNALS_FILE = FUTURES_DIR / "futures_signals.parquet"
 
 SERIES_FILE = MANUAL_DATA_DIR / "datastream_series.csv"
-UNIVERSE_FILE = MANUAL_DATA_DIR / "commodity_universe.csv"
-# The paper's post-1986 Table 1 values, transcribed for the comparison with it.
-PAPER_TABLE1_FILE = MANUAL_DATA_DIR / "paper_table1_post1986.csv"
 
 
 def load_series_map(path=SERIES_FILE):
@@ -74,6 +71,17 @@ def load_series_map(path=SERIES_FILE):
     if not series.role.isin(["use", "check"]).all():
         raise ValueError(f"role must be 'use' or 'check' in {path}")
     return series
+
+
+def load_universe(path=SERIES_FILE):
+    """The 21 commodities and their tickers, in series-map order.
+
+    Every commodity with a ``use`` series in the series map is in the universe,
+    so the map is the single list of what the project covers.
+    """
+    series = load_series_map(path)
+    universe = series.loc[series.role.eq("use"), ["commodity", "ticker"]]
+    return universe.drop_duplicates().reset_index(drop=True)
 
 
 def raw_path(series_id, raw_dir=RAW_DIR):

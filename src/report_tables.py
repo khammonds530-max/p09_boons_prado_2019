@@ -23,10 +23,10 @@ Outputs go to ``OUTPUT_DIR/report``.
 import pandas as pd
 
 from analysis_config import DATA_DIR, OUTPUT_DIR, REPORT_DIR, T_SIGNIFICANT
-from data_config import PAPER_TABLE1_FILE as TABLE1_TARGETS
 from exhibit_tools import num, paper_value
 from exhibit_tools import row as tex_row
 from exhibit_tools import tabular as booktabs
+from run_table1 import paper_targets as table1_targets
 from run_table2 import MATH_LABELS
 from run_table9 import BGR, SHORT_FACTOR, SZ
 from settings import END_DATE
@@ -265,7 +265,7 @@ def load_outputs():
         "table1": pd.read_csv(OUTPUT_DIR / "table1" / "table1_statistics.csv"),
         "comparison": pd.concat([pd.read_csv(OUTPUT_DIR / name / "paper_comparison.csv")
                                  for name in ["table2", "table9"]], ignore_index=True),
-        "targets": pd.read_csv(TABLE1_TARGETS),
+        "targets": table1_targets(),
         "costs": pd.read_csv(ext / "costs_net_returns.csv"),
         "episode": pd.read_csv(ext / "case_study_drawdown.csv"),
         "contributions": pd.read_csv(ext / "case_study_contributions.csv"),

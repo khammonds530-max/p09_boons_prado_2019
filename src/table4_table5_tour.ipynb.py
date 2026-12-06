@@ -27,7 +27,7 @@ from IPython.display import Markdown, display
 ROOT = next(
     p
     for p in [Path.cwd(), *Path.cwd().parents]
-    if (p / "data_manual/commodity_universe.csv").exists()
+    if (p / "data_manual/datastream_series.csv").exists()
 )
 TABLE4 = ROOT / "_output/table4"
 TABLE5 = ROOT / "_output/table5"

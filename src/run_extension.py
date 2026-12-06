@@ -20,8 +20,8 @@ from data_config import (
     PANEL_FILE,
     RETURNS_FILE,
     SIGNALS_FILE,
-    UNIVERSE_FILE,
     clean_path,
+    load_universe,
 )
 from table1 import signals_and_outcomes
 
@@ -261,7 +261,7 @@ def main():
     trades = pd.concat(trades_all, ignore_index=True)
 
     # Robustness
-    universe = pd.read_csv(UNIVERSE_FILE)
+    universe = load_universe()
     clean = {r.commodity: pd.read_parquet(clean_path(r.ticker)) for r in universe.itertuples()}
     liquidity = ext.median_total_open_interest(clean)
     thin = liquidity.index[: ext.N_THIN_MARKETS].tolist()

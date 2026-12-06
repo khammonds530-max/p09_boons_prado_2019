@@ -53,9 +53,9 @@ from data_config import (
     COVERAGE_FILE,
     DATASTREAM_CLEAN_DIR,
     RAW_DIR,
-    UNIVERSE_FILE,
     clean_path,
     load_series_map,
+    load_universe,
     raw_path,
 )
 
@@ -261,7 +261,7 @@ def main(raw_dir=RAW_DIR, clean_dir=DATASTREAM_CLEAN_DIR, coverage_file=COVERAGE
     use = series_map[series_map.role.eq("use")]
     clean_dir.mkdir(parents=True, exist_ok=True)
     coverage = []
-    for commodity in pd.read_csv(UNIVERSE_FILE).itertuples(index=False):
+    for commodity in load_universe().itertuples(index=False):
         rows = use[use.ticker.eq(commodity.ticker)]
         if rows.empty:
             raise ValueError(f"No 'use' series for {commodity.commodity}")

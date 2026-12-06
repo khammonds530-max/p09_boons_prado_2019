@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 
 import extension_analysis as ext
+from data_config import load_universe
 from settings import config
 from table1 import portfolios_from_combined
 
@@ -161,7 +162,7 @@ def test_thinnest_markets_have_the_lowest_total_open_interest():
 
 def test_every_commodity_belongs_to_exactly_one_sector():
     members = [c for group in ext.SECTORS.values() for c in group]
-    universe = pd.read_csv(Path(__file__).resolve().parents[1] / "data_manual/commodity_universe.csv")
+    universe = load_universe()
     assert sorted(members) == sorted(universe.commodity)
 
 

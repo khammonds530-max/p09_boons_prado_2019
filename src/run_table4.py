@@ -147,7 +147,7 @@ def main():
             "src/exhibit_tools.py", "src/analysis_config.py",
             "src/build_futures_panel.py", "src/build_futures_returns.py",
             "src/build_futures_signals.py", "src/build_futures_dataset.py",
-            "data_manual/commodity_universe.csv",
+            "data_manual/datastream_series.csv",
         ]),
     }
     (OUTPUT_DIR / "run_manifest.json").write_text(json.dumps(manifest, indent=2))

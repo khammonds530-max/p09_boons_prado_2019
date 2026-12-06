@@ -40,7 +40,7 @@ python -m pytest -q src/test_table1.py
 ## Comparison with the paper
 
 The paper's post-1986 Table 1 values are transcribed in
-`data_manual/paper_table1_post1986.csv` and compared by
+`run_table1.paper_targets()` and compared by
 `replication_tolerance.py` (within two of the paper's standard errors, with the
 same statistical significance). Basis-momentum matches; the basis spreading
 return is the one cell outside the band, explained on the

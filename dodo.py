@@ -1,19 +1,28 @@
-"""Run or update the project. This file uses the `doit` Python package. It works
-like a Makefile, but is Python-based
+"""The project pipeline: run ``doit`` to build everything, from the data pull to the report.
 
+Common commands::
+
+    doit                    # build or update everything (only what changed reruns)
+    doit list               # every task, with a one-line description
+    doit list --status      # which tasks are up to date (U) and which will run (R)
+    doit table2             # build one exhibit (and whatever it depends on)
+    doit forget table2      # make doit treat a task as out of date
+
+How doit decides what to rerun: each task lists its input files (``file_dep``)
+and output files (``targets``). doit stores a hash of every input after a
+successful run (in ``.doit-db.sqlite``) and reruns a task only when an input's
+content changes or a target is missing. ``code_deps`` lists the code a task runs,
+including every project module it imports. Nothing in this file needs editing to
+run the project: credentials and folders go in ``.env``, and the data window in
+``src/settings.py``.
 """
 
-#######################################
-## Configuration and Helpers for PyDoit
-#######################################
-## Make sure the src folder is in the path
-import sys
-
-sys.path.insert(1, "./src/")
-
 import shutil
+import sys
 from os import environ
 from pathlib import Path
+
+sys.path.insert(1, "./src/")
 
 from settings import config
 
@@ -38,55 +47,64 @@ DOIT_CONFIG = {
     ],
 }
 
-BASE_DIR = config("BASE_DIR")
 DATA_DIR = config("DATA_DIR")
-MANUAL_DATA_DIR = config("MANUAL_DATA_DIR")
 OUTPUT_DIR = config("OUTPUT_DIR")
-OS_TYPE = config("OS_TYPE")
-USER = config("USER")
 
-## Helpers for handling Jupyter Notebook tasks
+# Quiet a debugger warning when notebooks are executed.
 environ["PYDEVD_DISABLE_FILE_VALIDATION"] = "1"
 
-# fmt: off
-## Helper functions for automatic execution of Jupyter notebooks
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
 # Paths are quoted: the project folder may contain spaces.
 def jupyter_execute_notebook(notebook_path):
-    return f'jupyter nbconvert --execute --to notebook --ClearMetadataPreprocessor.enabled=True --inplace "{notebook_path}"'
+    """Command that runs a notebook in place."""
+    return ("jupyter nbconvert --execute --to notebook "
+            f'--ClearMetadataPreprocessor.enabled=True --inplace "{notebook_path}"')
+
+
 def jupyter_to_html(notebook_path, output_dir=OUTPUT_DIR):
+    """Command that renders a notebook to HTML."""
     return f'jupyter nbconvert --to html --output-dir="{output_dir}" "{notebook_path}"'
-def jupyter_to_md(notebook_path, output_dir=OUTPUT_DIR):
-    """Requires jupytext"""
-    return f'jupytext --to markdown --output-dir="{output_dir}" "{notebook_path}"'
-def jupyter_clear_output(notebook_path):
-    """Clear the output of a notebook"""
-    return f'jupyter nbconvert --ClearOutputPreprocessor.enabled=True --ClearMetadataPreprocessor.enabled=True --inplace "{notebook_path}"'
-# fmt: on
 
 
-def mv(from_path, to_path):
-    """Move a file to a folder"""
-    from_path = Path(from_path)
-    to_path = Path(to_path)
-    to_path.mkdir(parents=True, exist_ok=True)
-    if OS_TYPE == "nix":
-        command = f'mv "{from_path}" "{to_path}"'
-    else:
-        command = f'move "{from_path}" "{to_path}"'
-    return command
+def mv(from_path, to_folder):
+    """Python action that moves a file into a folder (any operating system)."""
+
+    def move():
+        Path(to_folder).mkdir(parents=True, exist_ok=True)
+        destination = Path(to_folder) / Path(from_path).name
+        destination.unlink(missing_ok=True)  # replace an earlier copy, as `mv` does
+        shutil.move(str(from_path), str(destination))
+
+    return move
 
 
-def copy_file(origin_path, destination_path, mkdir=True):
-    """Create a Python action for copying a file."""
+def code_deps(*scripts):
+    """The scripts and every project module they import, directly or indirectly.
 
-    def _copy_file():
-        origin = Path(origin_path)
-        dest = Path(destination_path)
-        if mkdir:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origin, dest)
+    Read from the source with ``ast``, so a task reruns whenever any code it
+    runs changes, without a hand-maintained list of files.
+    """
+    import ast
 
-    return _copy_file
+    src = Path("src")
+    local = {path.stem for path in src.glob("*.py")}
+    seen, todo = set(), list(scripts)
+    while todo:
+        module = todo.pop()
+        if module in seen:
+            continue
+        seen.add(module)
+        tree = ast.parse((src / f"{module}.py").read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                todo += [a.name.split(".")[0] for a in node.names if a.name.split(".")[0] in local]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] in local:
+                todo.append(node.module.split(".")[0])
+    return [f"src/{module}.py" for module in sorted(seen)]
 
 
 ##################################
@@ -140,11 +158,10 @@ def databento_clean_files():
 
 def datastream_clean_files():
     """The clean Datastream file of each commodity."""
-    import pandas as pd
 
-    from data_config import DATASTREAM_CLEAN_DIR, UNIVERSE_FILE, clean_path
+    from data_config import DATASTREAM_CLEAN_DIR, clean_path, load_universe
 
-    return [clean_path(t, DATASTREAM_CLEAN_DIR) for t in pd.read_csv(UNIVERSE_FILE).ticker]
+    return [clean_path(t, DATASTREAM_CLEAN_DIR) for t in load_universe().ticker]
 
 
 def task_futures_databento_clean():
@@ -158,9 +175,7 @@ def task_futures_databento_clean():
     return {
         "actions": ["python ./src/clean_databento_futures.py"],
         "task_dep": ["futures_databento_pull"],
-        "file_dep": ["src/clean_databento_futures.py", "src/pull_databento_futures.py",
-                     "src/clean_datastream_futures.py", "src/data_config.py",
-                     SERIES_FILE, DATABENTO_SETTLEMENTS_FILE, DATABENTO_DEFINITIONS_FILE],
+        "file_dep": [*code_deps("clean_databento_futures"), SERIES_FILE, DATABENTO_SETTLEMENTS_FILE, DATABENTO_DEFINITIONS_FILE],
         "targets": databento_clean_files(),
         "clean": True,
     }
@@ -168,16 +183,15 @@ def task_futures_databento_clean():
 
 def task_futures_combine():
     """Datastream through its last complete month, then Databento for CME commodities."""
-    import pandas as pd
 
-    from data_config import SOURCES_FILE, UNIVERSE_FILE, clean_path
+    from data_config import SERIES_FILE, SOURCES_FILE, clean_path, load_universe
 
     return {
         "actions": ["python ./src/combine_futures_sources.py"],
         "task_dep": ["futures_clean", "futures_databento_clean"],
-        "file_dep": ["src/combine_futures_sources.py", "src/data_config.py", UNIVERSE_FILE]
+        "file_dep": [*code_deps("combine_futures_sources"), SERIES_FILE]
                     + datastream_clean_files() + databento_clean_files(),
-        "targets": [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [SOURCES_FILE],
+        "targets": [clean_path(t) for t in load_universe().ticker] + [SOURCES_FILE],
         "clean": True,
     }
 
@@ -188,9 +202,7 @@ def task_futures_validation():
     return {
         "actions": ["python ./src/validate_databento.py"],
         "task_dep": ["futures_clean", "futures_databento_clean"],
-        "file_dep": ["src/validate_databento.py", "src/build_futures_dataset.py",
-                     "src/build_futures_panel.py", "src/build_futures_returns.py",
-                     "src/data_config.py"]
+        "file_dep": [*code_deps("validate_databento")]
                     + datastream_clean_files() + databento_clean_files(),
         "targets": [validation / n for n in ["databento_validation.csv",
                                              "databento_exceptions.csv",
@@ -206,7 +218,6 @@ def task_futures_clean():
         COVERAGE_FILE,
         MANIFEST_FILE,
         SERIES_FILE,
-        UNIVERSE_FILE,
         load_series_map,
         raw_path,
     )
@@ -215,8 +226,7 @@ def task_futures_clean():
     return {
         "actions": ["python ./src/clean_datastream_futures.py"],
         "task_dep": ["futures_pull"],
-        "file_dep": ["src/clean_datastream_futures.py", "src/data_config.py",
-                     SERIES_FILE, UNIVERSE_FILE, MANIFEST_FILE]
+        "file_dep": [*code_deps("clean_datastream_futures"), SERIES_FILE, MANIFEST_FILE]
                     + [raw_path(sid) for sid in series.loc[series.role.eq("use"), "series_id"]],
         "targets": datastream_clean_files() + [COVERAGE_FILE],
         "clean": [],
@@ -225,23 +235,20 @@ def task_futures_clean():
 
 def clean_futures_files():
     """The clean per-commodity files and the manifest, as file_dep for analysis tasks."""
-    import pandas as pd
 
-    from data_config import MANIFEST_FILE, UNIVERSE_FILE, clean_path
+    from data_config import MANIFEST_FILE, clean_path, load_universe
 
-    return [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [MANIFEST_FILE]
+    return [clean_path(t) for t in load_universe().ticker] + [MANIFEST_FILE]
 
 
 def task_futures_dataset():
     """Build shared monthly futures panel, returns and signals."""
-    from data_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, RETURNS_FILE, SERIES_FILE, SIGNALS_FILE
 
     return {
         "actions": ["python ./src/build_futures_dataset.py"],
         "task_dep": ["futures_combine"],
-        "file_dep": ["src/build_futures_dataset.py", "src/build_futures_panel.py",
-                     "src/build_futures_returns.py", "src/build_futures_signals.py",
-                     "src/data_config.py", UNIVERSE_FILE] + clean_futures_files(),
+        "file_dep": [*code_deps("build_futures_dataset"), SERIES_FILE] + clean_futures_files(),
         "targets": [PANEL_FILE, RETURNS_FILE, SIGNALS_FILE],
         "clean": True,
     }
@@ -255,8 +262,7 @@ def task_futures_overview():
         "actions": ["python ./src/build_commodity_overview.py",
                     "python ./src/plot_futures_coverage.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/build_commodity_overview.py", "src/plot_futures_coverage.py",
-                     "src/settings.py", RETURNS_FILE, SIGNALS_FILE],
+        "file_dep": [*code_deps("build_commodity_overview", "plot_futures_coverage"), RETURNS_FILE, SIGNALS_FILE],
         "targets": [OUTPUT_DIR / "commodity_overview.csv",
                     OUTPUT_DIR / "futures_data_coverage.png"],
         "clean": True,
@@ -266,9 +272,6 @@ def task_futures_overview():
 # Exhibits: one task per table and figure, all reading the shared dataset
 # ---------------------------------------------------------------------------
 
-SHARED_CODE = ["src/analysis_config.py", "src/data_config.py", "src/settings.py",
-               "src/build_futures_dataset.py", "src/build_futures_returns.py",
-               "src/exhibit_tools.py"]
 
 
 def dataset_files():
@@ -284,8 +287,7 @@ def task_table1():
     return {
         "actions": ["python ./src/run_table1.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/run_table1.py", "src/table1.py", "src/portfolio_sorts.py",
-                     *SHARED_CODE, *dataset_files()],
+        "file_dep": [*code_deps("run_table1"), *dataset_files()],
         "targets": [out / name for name in [
             "monthly_portfolio_returns.csv", "table1_memberships.csv", "table1_statistics.csv",
             "table1.csv", "table1.html", "table1.tex", "high4_low4.csv"]],
@@ -298,8 +300,7 @@ def task_figure1():
     return {
         "actions": ["python ./src/run_figure1.py"],
         "task_dep": ["table1"],
-        "file_dep": ["src/run_figure1.py", "src/table1.py", "src/analysis_config.py",
-                     OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
+        "file_dep": [*code_deps("run_figure1"), OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
         "targets": [OUTPUT_DIR / "figure1" / "figure1_all_historical.png"],
         "clean": True,
     }
@@ -313,7 +314,7 @@ def task_table2():
     return {
         "actions": ["python ./src/run_table2.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/run_table2.py", "src/table2.py", *SHARED_CODE, *dataset_files(),
+        "file_dep": [*code_deps("run_table2"), *dataset_files(),
                      MANIFEST_FILE],
         "targets": [out / f"{name}.{ext}" for name in ["table2", "table2_panel_c"]
                     for ext in ["csv", "tex", "html"]]
@@ -334,8 +335,7 @@ def task_table4():
     return {
         "actions": ["python ./src/run_table4.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/run_table4.py", "src/table4.py", "src/portfolio_sorts.py",
-                     *SHARED_CODE, *dataset_files(), MANIFEST_FILE],
+        "file_dep": [*code_deps("run_table4"), *dataset_files(), MANIFEST_FILE],
         "targets": [out / f"table4.{ext}" for ext in ["csv", "tex", "html", "png"]]
                    + [out / name for name in [
                        "table4_monthly.csv", "table4_memberships.csv", "table4_statistics.csv",
@@ -352,8 +352,7 @@ def task_table5():
     return {
         "actions": ["python ./src/run_table5.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/run_table5.py", "src/table5.py", "src/portfolio_sorts.py",
-                     *SHARED_CODE, *dataset_files(), PANEL_FILE, MANIFEST_FILE]
+        "file_dep": [*code_deps("run_table5"), *dataset_files(), PANEL_FILE, MANIFEST_FILE]
                     + clean_futures_files(),
         "targets": [out / f"table5.{ext}" for ext in ["csv", "tex", "html", "png"]]
                    + [out / name for name in [
@@ -375,8 +374,7 @@ def task_table9():
     return {
         "actions": ["python ./src/run_table9.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/run_table9.py", "src/table9.py", "src/portfolio_sorts.py",
-                     *SHARED_CODE, *dataset_files(), MANIFEST_FILE],
+        "file_dep": [*code_deps("run_table9"), *dataset_files(), MANIFEST_FILE],
         "targets": [out / f"{name}.{ext}" for name in tables for ext in ["csv", "tex", "html"]]
                    + [out / name for name in [
                        "table9_spanning_statistics.csv", "table9_joint_tests.csv",
@@ -393,14 +391,13 @@ def task_table9():
 
 def task_basis_diagnostic():
     """Diagnostic: which commodities drive basis's power for spreading returns."""
-    from data_config import UNIVERSE_FILE
+    from data_config import SERIES_FILE
 
     out = OUTPUT_DIR / "replication"
     return {
         "actions": ["python ./src/basis_spreading_diagnostic.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": ["src/basis_spreading_diagnostic.py", "src/extension_analysis.py",
-                     "src/table1.py", "src/portfolio_sorts.py", UNIVERSE_FILE,
+        "file_dep": [*code_deps("basis_spreading_diagnostic"), SERIES_FILE,
                      *dataset_files()] + clean_futures_files(),
         "targets": [out / "basis_spreading_diagnostic.csv", out / "basis_spreading_diagnostic.tex"],
         "clean": True,
@@ -413,8 +410,7 @@ def task_update():
     return {
         "actions": ["python ./src/run_update.py"],
         "task_dep": ["table1"],
-        "file_dep": ["src/run_update.py", "src/portfolio_sorts.py", "src/settings.py",
-                     OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
+        "file_dep": [*code_deps("run_update"), OUTPUT_DIR / "table1" / "monthly_portfolio_returns.csv"],
         "targets": [update / n for n in ["update_table.csv", "update_table.tex",
                                          "update_cumulative.png", "update_macros.tex",
                                          "results.md"]],
@@ -428,15 +424,12 @@ def task_replication_tolerance():
     return {
         "actions": ["python ./src/replication_tolerance.py"],
         "task_dep": ["table1", "table2", "table4", "table5", "table9"],
-        "file_dep": [
-            "src/replication_tolerance.py",
-            "data_manual/paper_table1_post1986.csv",
+        "file_dep": [*code_deps("replication_tolerance"),
             OUTPUT_DIR / "table1" / "table1_statistics.csv",
             *[OUTPUT_DIR / name / "paper_comparison.csv"
               for name in ["table2", "table4", "table5", "table9"]],
             OUTPUT_DIR / "table9" / "factors_monthly.csv",
-            OUTPUT_DIR / "table5" / "table5_monthly.csv",
-        ],
+            OUTPUT_DIR / "table5" / "table5_monthly.csv",],
         "targets": [replication / n for n in ["tolerance_table.csv", "tolerance_table.tex",
                                               "results.md", "cross_checks.csv"]],
         "clean": True,
@@ -445,7 +438,7 @@ def task_replication_tolerance():
 
 def task_extension():
     """Build Basis-Momentum Monitor (the extension): monitor, trading costs, robustness, case studies."""
-    from data_config import PANEL_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, SERIES_FILE
 
     names = [
         "monitor_current_positions.csv", "monitor_tracking.csv", "monitor_rolling.csv",
@@ -457,16 +450,9 @@ def task_extension():
     return {
         "actions": ["python ./src/run_extension.py"],
         "task_dep": ["futures_dataset"],
-        "file_dep": [
-            "src/run_extension.py",
-            "src/extension_analysis.py",
-            "src/table1.py",
-            "src/portfolio_sorts.py",
-            *SHARED_CODE,
-            UNIVERSE_FILE,
+        "file_dep": [*code_deps("run_extension"), SERIES_FILE,
             PANEL_FILE,
-            *dataset_files(),
-        ] + clean_futures_files(),
+            *dataset_files(),] + clean_futures_files(),
         "targets": [OUTPUT_DIR / "extension" / name for name in names],
         "clean": True,
     }
@@ -489,7 +475,7 @@ def task_run_notebooks():
     """Preps the notebooks for presentation format.
     Execute notebooks if the script version of it has been changed.
     """
-    for notebook in notebook_tasks.keys():
+    for notebook in notebook_tasks:
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
         notebook_name = notebook_path.stem  # e.g. "table4_table5_tour.ipynb"
@@ -527,12 +513,7 @@ def task_report_tables():
         "actions": ["python ./src/report_tables.py"],
         "task_dep": ["futures_combine", "futures_overview", "futures_validation", "table1",
                      "table2", "table9", "replication_tolerance", "basis_diagnostic", "extension"],
-        "file_dep": [
-            "src/report_tables.py",
-            "src/settings.py",  # END_DATE: the "data through" month in the report
-            "src/run_table2.py",
-            "src/run_table9.py",
-            "data_manual/paper_table1_post1986.csv",
+        "file_dep": [*code_deps("report_tables"),
             OUTPUT_DIR / "table2" / "paper_comparison.csv",
             OUTPUT_DIR / "table9" / "paper_comparison.csv",
             DATA_DIR / "futures" / "sources.csv",
@@ -545,8 +526,7 @@ def task_report_tables():
             OUTPUT_DIR / "extension" / "case_study_drawdown.csv",
             OUTPUT_DIR / "extension" / "case_study_contributions.csv",
             OUTPUT_DIR / "extension" / "robustness_exclusions.csv",
-            OUTPUT_DIR / "extension" / "monitor_current_positions.csv",
-        ],
+            OUTPUT_DIR / "extension" / "monitor_current_positions.csv",],
         "targets": [out / n for n in ["report_macros.tex", "overview_table.tex",
                                       "validation_table.tex", "table1_layout.tex",
                                       "paper_comparison_post1986.tex",
@@ -613,7 +593,7 @@ def task_build_chartbook_site():
     """Compile Sphinx Docs"""
     notebook_scripts = [
         Path(notebook_tasks[notebook]["path"])
-        for notebook in notebook_tasks.keys()
+        for notebook in notebook_tasks
     ]
     file_dep = [
         "./README.md",
@@ -643,7 +623,7 @@ def task_run_pytest():
         import subprocess
 
         result = subprocess.run(
-            ["pytest", f"--junitxml={test_output}"],
+            ["pytest", f"--junitxml={test_output}"], check=False,
         )
         if result.returncode != 0:
             # Remove the XML so doit won't consider the target up-to-date

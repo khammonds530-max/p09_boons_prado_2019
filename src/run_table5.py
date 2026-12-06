@@ -26,8 +26,8 @@ from data_config import (
     PANEL_FILE,
     RETURNS_FILE,
     SIGNALS_FILE,
-    UNIVERSE_FILE,
     clean_path,
+    load_universe,
 )
 from exhibit_tools import code_hashes, file_hash, render_with_preview, within_sample
 from portfolio_sorts import summarize
@@ -54,7 +54,7 @@ def build_components():
     shared_panel = load(PANEL_FILE)
     shared_returns = load(RETURNS_FILE)
 
-    for row in pd.read_csv(UNIVERSE_FILE).itertuples(index=False):
+    for row in load_universe().itertuples(index=False):
         path = clean_path(row.ticker)
 
         if not path.exists():
@@ -255,7 +255,7 @@ def main():
             "src/build_futures_panel.py", "src/build_futures_returns.py",
             "src/build_futures_signals.py", "src/build_futures_dataset.py",
             "src/pull_datastream_futures.py", "src/clean_datastream_futures.py",
-            "data_manual/datastream_series.csv", "data_manual/commodity_universe.csv",
+            "data_manual/datastream_series.csv",
         ]),
     }
     (OUTPUT_DIR / "run_manifest.json").write_text(json.dumps(manifest, indent=2))
