@@ -529,6 +529,7 @@ def task_report_tables():
                      "table2", "table9", "replication_tolerance", "basis_diagnostic", "extension"],
         "file_dep": [
             "src/report_tables.py",
+            "src/settings.py",  # END_DATE: the "data through" month in the report
             "src/run_table2.py",
             "src/run_table9.py",
             "data_manual/paper_table1_post1986.csv",
