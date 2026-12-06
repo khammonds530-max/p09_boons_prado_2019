@@ -6,7 +6,6 @@ clean per-commodity files (for open interest), runs the analysis in
 to ``OUTPUT_DIR/extension``. The dashboard reads these files.
 """
 
-from pathlib import Path
 
 import matplotlib
 
@@ -15,11 +14,11 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 import extension_analysis as ext
-from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
-from settings import config
+from analysis_config import EXTENSION_DIR
+from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
 from table1_figure1 import signals_and_outcomes
 
-OUTPUT_DIR = Path(config("OUTPUT_DIR")) / "extension"
+OUTPUT_DIR = EXTENSION_DIR
 
 # Reference palette (categorical slots 1-2, fixed order) and chart ink.
 COLORS = {"nearby": "#2a78d6", "spreading": "#eb6834"}
@@ -60,13 +59,13 @@ def plot_monitor(ls, rolling, path):
         axes[1].plot(r_dates, r.t_stat, color=COLORS[metric], linewidth=2, label=LABELS[metric])
     for ax in axes:
         style(ax)
-        for month in [ext.PAPER_SAMPLE[1], "2019-02"]:
+        for month in [ext.PAPER_SAMPLE[1], ext.PUBLISHED]:
             x = pd.Period(month, freq="M").to_timestamp(how="end")
             ax.axvline(x, color=MUTED, linewidth=1, linestyle="--")
         ax.legend(frameon=False, fontsize=9, loc="upper left")
     ymax = axes[0].get_ylim()[1]
     for month, text, dx, ha in [(ext.PAPER_SAMPLE[1], "Paper sample ends", -4, "right"),
-                                ("2019-02", "Published", 4, "left")]:
+                                (ext.PUBLISHED, "Published", 4, "left")]:
         x = pd.Period(month, freq="M").to_timestamp(how="end")
         axes[0].annotate(text, (x, ymax), xytext=(dx, -12), textcoords="offset points",
                          color=MUTED, fontsize=8, ha=ha)

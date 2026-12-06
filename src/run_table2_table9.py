@@ -16,18 +16,19 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from table2_regressions import display_table2, equal_coefficient_test, run_table2
-from table2_table9_config import (
+from analysis_config import (
     BASE_DIR,
-    DATA_DIR,
-    MANIFEST_FILE,
     NW_LAGS,
-    OUTPUT_DIR,
     SAMPLE_END,
     SAMPLE_START,
-    TABLE45_DATA_DIR,
-    UNIVERSE_FILE,
 )
+from analysis_config import TABLE2_TABLE9_DATA_DIR as DATA_DIR
+from analysis_config import TABLE2_TABLE9_DIR as OUTPUT_DIR
+from analysis_config import (
+    TABLE4_TABLE5_DATA_DIR as TABLE45_DATA_DIR,
+)
+from data_config import MANIFEST_FILE, UNIVERSE_FILE
+from table2_regressions import display_table2, equal_coefficient_test, run_table2
 from table2_table9_data import build_characteristics, load_futures_returns, save
 from table2_table9_latex import (
     findings_macros,
@@ -325,7 +326,8 @@ def main():
                          "src/table2_table9_data.py", "src/build_futures_dataset.py",
                          "src/table9_factors.py",
                          "src/table2_regressions.py", "src/table9_spanning.py",
-                         "src/run_table2_table9.py", "src/table2_table9_config.py",
+                         "src/run_table2_table9.py", "src/analysis_config.py",
+                         "src/portfolio_sorts.py",
                          "src/table2_table9_latex.py",
                          str(UNIVERSE_FILE.relative_to(BASE_DIR))]
         },

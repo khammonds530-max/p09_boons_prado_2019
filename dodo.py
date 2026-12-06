@@ -111,7 +111,7 @@ def task_futures_pull():
 
 def task_futures_databento_pull():
     """Download Databento month-end settlements (CME) or reuse the local cache."""
-    from datastream_config import (
+    from data_config import (
         DATABENTO_DEFINITIONS_FILE,
         DATABENTO_MANIFEST_FILE,
         DATABENTO_SETTLEMENTS_FILE,
@@ -127,7 +127,7 @@ def task_futures_databento_pull():
 
 def databento_clean_files():
     """The clean Databento file of each CME commodity."""
-    from datastream_config import DATABENTO_CLEAN_DIR, clean_path, load_series_map
+    from data_config import DATABENTO_CLEAN_DIR, clean_path, load_series_map
     from pull_databento_futures import databento_roots
 
     return [clean_path(t, DATABENTO_CLEAN_DIR)
@@ -138,14 +138,14 @@ def datastream_clean_files():
     """The clean Datastream file of each commodity."""
     import pandas as pd
 
-    from datastream_config import DATASTREAM_CLEAN_DIR, UNIVERSE_FILE, clean_path
+    from data_config import DATASTREAM_CLEAN_DIR, UNIVERSE_FILE, clean_path
 
     return [clean_path(t, DATASTREAM_CLEAN_DIR) for t in pd.read_csv(UNIVERSE_FILE).ticker]
 
 
 def task_futures_databento_clean():
     """Tidy the Databento settlements into the contract-month schema."""
-    from datastream_config import (
+    from data_config import (
         DATABENTO_DEFINITIONS_FILE,
         DATABENTO_SETTLEMENTS_FILE,
         SERIES_FILE,
@@ -155,7 +155,7 @@ def task_futures_databento_clean():
         "actions": ["python ./src/clean_databento_futures.py"],
         "task_dep": ["futures_databento_pull"],
         "file_dep": ["src/clean_databento_futures.py", "src/pull_databento_futures.py",
-                     "src/clean_datastream_futures.py", "src/datastream_config.py",
+                     "src/clean_datastream_futures.py", "src/data_config.py",
                      SERIES_FILE, DATABENTO_SETTLEMENTS_FILE, DATABENTO_DEFINITIONS_FILE],
         "targets": databento_clean_files(),
         "clean": True,
@@ -166,12 +166,12 @@ def task_futures_combine():
     """Datastream through its last complete month, then Databento for CME commodities."""
     import pandas as pd
 
-    from datastream_config import SOURCES_FILE, UNIVERSE_FILE, clean_path
+    from data_config import SOURCES_FILE, UNIVERSE_FILE, clean_path
 
     return {
         "actions": ["python ./src/combine_futures_sources.py"],
         "task_dep": ["futures_clean", "futures_databento_clean"],
-        "file_dep": ["src/combine_futures_sources.py", "src/datastream_config.py", UNIVERSE_FILE]
+        "file_dep": ["src/combine_futures_sources.py", "src/data_config.py", UNIVERSE_FILE]
                     + datastream_clean_files() + databento_clean_files(),
         "targets": [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [SOURCES_FILE],
         "clean": True,
@@ -186,7 +186,7 @@ def task_futures_validation():
         "task_dep": ["futures_clean", "futures_databento_clean"],
         "file_dep": ["src/validate_databento.py", "src/build_futures_dataset.py",
                      "src/build_futures_panel.py", "src/build_futures_returns.py",
-                     "src/datastream_config.py"]
+                     "src/data_config.py"]
                     + datastream_clean_files() + databento_clean_files(),
         "targets": [validation / n for n in ["databento_validation.csv",
                                              "databento_exceptions.csv",
@@ -198,7 +198,7 @@ def task_futures_validation():
 def task_futures_clean():
     """Splice and tidy the pulled Datastream series into one file per commodity."""
 
-    from datastream_config import (
+    from data_config import (
         COVERAGE_FILE,
         MANIFEST_FILE,
         SERIES_FILE,
@@ -211,7 +211,7 @@ def task_futures_clean():
     return {
         "actions": ["python ./src/clean_datastream_futures.py"],
         "task_dep": ["futures_pull"],
-        "file_dep": ["src/clean_datastream_futures.py", "src/datastream_config.py",
+        "file_dep": ["src/clean_datastream_futures.py", "src/data_config.py",
                      SERIES_FILE, UNIVERSE_FILE, MANIFEST_FILE]
                     + [raw_path(sid) for sid in series.loc[series.role.eq("use"), "series_id"]],
         "targets": datastream_clean_files() + [COVERAGE_FILE],
@@ -223,21 +223,21 @@ def clean_futures_files():
     """The clean per-commodity files and the manifest, as file_dep for analysis tasks."""
     import pandas as pd
 
-    from datastream_config import MANIFEST_FILE, UNIVERSE_FILE, clean_path
+    from data_config import MANIFEST_FILE, UNIVERSE_FILE, clean_path
 
     return [clean_path(t) for t in pd.read_csv(UNIVERSE_FILE).ticker] + [MANIFEST_FILE]
 
 
 def task_futures_dataset():
     """Build shared monthly futures panel, returns and signals."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE, UNIVERSE_FILE
 
     return {
         "actions": ["python ./src/build_futures_dataset.py"],
         "task_dep": ["futures_combine"],
         "file_dep": ["src/build_futures_dataset.py", "src/build_futures_panel.py",
                      "src/build_futures_returns.py", "src/build_futures_signals.py",
-                     "src/datastream_config.py", UNIVERSE_FILE] + clean_futures_files(),
+                     "src/data_config.py", UNIVERSE_FILE] + clean_futures_files(),
         "targets": [PANEL_FILE, RETURNS_FILE, SIGNALS_FILE],
         "clean": True,
     }
@@ -245,7 +245,7 @@ def task_futures_dataset():
 
 def task_futures_overview():
     """Commodity overview table and data-coverage plot."""
-    from datastream_config import RETURNS_FILE, SIGNALS_FILE
+    from data_config import RETURNS_FILE, SIGNALS_FILE
 
     return {
         "actions": ["python ./src/build_commodity_overview.py",
@@ -260,18 +260,20 @@ def task_futures_overview():
 
 def task_table1_figure1():
     """Build Table 1 and Figure 1 from shared futures data."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE
+    from data_config import PANEL_FILE, RETURNS_FILE
 
     table1_output = OUTPUT_DIR / "table1_figure1"
 
     return {
-        "actions": ["python ./src/table1_figure1.py"],
+        "actions": ["python ./src/run_table1_figure1.py"],
         "task_dep": ["futures_dataset"],
         "file_dep": [
             "src/table1_figure1.py",
+            "src/run_table1_figure1.py",
+            "src/portfolio_sorts.py",
+            "src/analysis_config.py",
             "src/table4_table5.py",
-            "src/table4_table5_config.py",
-            "src/datastream_config.py",
+            "src/data_config.py",
             "src/settings.py",
             PANEL_FILE,
             RETURNS_FILE,
@@ -294,11 +296,11 @@ def task_table1_figure1():
 
 def task_table4_table5():
     """Build Tables 4/5, diagnostics, monthly portfolios and paper comparisons."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE
+    from data_config import PANEL_FILE, RETURNS_FILE
     from run_table4_table5 import main
-    from table4_table5_config import DATA_DIR as T45_DATA
-    from table4_table5_config import OUTPUT_DIR as T45_OUTPUT
-    from table4_table5_config import UNIVERSE_FILE
+    from analysis_config import TABLE4_TABLE5_DATA_DIR as T45_DATA
+    from analysis_config import TABLE4_TABLE5_DIR as T45_OUTPUT
+    from data_config import UNIVERSE_FILE
 
     return {
         "actions": [main],
@@ -306,9 +308,9 @@ def task_table4_table5():
         "file_dep": [
                 "src/run_table4_table5.py",
                 "src/table4_table5.py",
-                "src/table4_table5_config.py",
+                "src/analysis_config.py",
                 "src/build_futures_signals.py",
-                "src/datastream_config.py",
+                "src/data_config.py",
                 "src/settings.py",
                 UNIVERSE_FILE,
                 PANEL_FILE,
@@ -329,7 +331,7 @@ def task_table4_table5():
 
 def task_basis_diagnostic():
     """Diagnostic: which commodities drive basis's power for spreading returns."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
 
     out = OUTPUT_DIR / "replication"
     return {
@@ -379,7 +381,7 @@ def task_replication_tolerance():
 
 def task_extension():
     """Build Basis-Momentum Monitor (the extension): monitor, trading costs, robustness, case studies."""
-    from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
+    from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE
 
     names = [
         "monitor_current_positions.csv", "monitor_tracking.csv", "monitor_rolling.csv",
@@ -396,8 +398,8 @@ def task_extension():
             "src/extension_analysis.py",
             "src/table1_figure1.py",
             "src/table4_table5.py",
-            "src/table4_table5_config.py",
-            "src/datastream_config.py",
+            "src/analysis_config.py",
+            "src/data_config.py",
             "src/settings.py",
             UNIVERSE_FILE,
             PANEL_FILE,
@@ -410,11 +412,11 @@ def task_extension():
 
 def task_table2_table9():
     """Build Table 2 and Table 9 using shared futures returns."""
-    from datastream_config import MANIFEST_FILE, RETURNS_FILE
-    from table2_table9_config import DATA_DIR as T29_DATA
-    from table2_table9_config import OUTPUT_DIR as T29_OUTPUT
-    from table4_table5_config import DATA_DIR as T45_DATA
-    from table4_table5_config import OUTPUT_DIR as T45_OUTPUT
+    from data_config import MANIFEST_FILE, RETURNS_FILE
+    from analysis_config import TABLE2_TABLE9_DATA_DIR as T29_DATA
+    from analysis_config import TABLE2_TABLE9_DIR as T29_OUTPUT
+    from analysis_config import TABLE4_TABLE5_DATA_DIR as T45_DATA
+    from analysis_config import TABLE4_TABLE5_DIR as T45_OUTPUT
 
     tables = ["table2", "table2_panel_c", "table9", "table9_panel_a", "table9_correlations"]
     return {
@@ -423,16 +425,15 @@ def task_table2_table9():
         "task_dep": ["futures_dataset", "table4_table5"],
         "file_dep": [
             "src/run_table2_table9.py",
-            "src/table2_table9_config.py",
+            "src/analysis_config.py",
             "src/table2_table9_data.py",
             "src/table9_factors.py",
             "src/table2_regressions.py",
             "src/table9_spanning.py",
             "src/table2_table9_latex.py",
             "src/build_futures_signals.py",
-            "src/datastream_config.py",
+            "src/data_config.py",
             "src/table4_table5.py",
-            "src/table4_table5_config.py",
             "src/settings.py",
             RETURNS_FILE,
             MANIFEST_FILE,
@@ -452,52 +453,11 @@ def task_table2_table9():
     }
 
 
-def task_summary_stats():
-    """Generate summary statistics tables"""
-    file_dep = ["./src/example_table.py"]
-    file_output = [
-        "example_table.tex",
-        "pandas_to_latex_simple_table1.tex",
-    ]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/example_table.py",
-            "python ./src/pandas_to_latex_demo.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
-def task_example_plot():
-    """Example plots"""
-    file_dep = [Path("./src") / file for file in ["example_plot.py"]]
-    file_output = ["example_plot.png"]
-    targets = [OUTPUT_DIR / file for file in file_output]
-
-    return {
-        "actions": [
-            "python ./src/example_plot.py",
-        ],
-        "targets": targets,
-        "file_dep": file_dep,
-        "clean": True,
-    }
-
-
 notebook_tasks = {
     "table4_table5_tour.ipynb.py": {
         "path": "./src/table4_table5_tour.ipynb.py",
-        "file_dep": [OUTPUT_DIR / "part4/table4.csv", OUTPUT_DIR / "part4/table5.csv",
-                     OUTPUT_DIR / "part4/table4_main_statistics.csv", OUTPUT_DIR / "part4/paper_comparison.csv"],
-        "targets": [],
-    },
-    "01_example_notebook_interactive.ipynb.py": {
-        "path": "./src/01_example_notebook_interactive.ipynb.py",
-        "file_dep": [],
+        "file_dep": [OUTPUT_DIR / "table4_table5/table4.csv", OUTPUT_DIR / "table4_table5/table5.csv",
+                     OUTPUT_DIR / "table4_table5/table4_main_statistics.csv", OUTPUT_DIR / "table4_table5/paper_comparison.csv"],
         "targets": [],
     },
 }
@@ -511,7 +471,7 @@ def task_run_notebooks():
     for notebook in notebook_tasks.keys():
         pyfile_path = Path(notebook_tasks[notebook]["path"])
         notebook_path = pyfile_path.with_suffix("")  # strips .py, leaves .ipynb
-        notebook_name = notebook_path.stem  # e.g. "01_example_notebook_interactive"
+        notebook_name = notebook_path.stem  # e.g. "table4_table5_tour.ipynb"
         yield {
             "name": notebook,
             "actions": [

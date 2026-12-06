@@ -26,7 +26,7 @@ WRDS access is required only for the first data pull (see
 | Month-end panel and same-contract returns | the shared `build_futures_panel`, `build_monthly_returns` | nonpositive-price guard (same as Tables 4/5) |
 | Basis, momentum, basis-momentum | the shared `calculate_basis`, `calculate_momentum`, `calculate_basis_momentum` | `M^T2`, `B^T2`, `Curv`, `dSlope` |
 | High4/Mid/Low4 portfolios | the shared `sort_members`, `portfolio_mean` | the seven benchmark factors |
-| Sample window | `table4_table5_config.SAMPLE_START/END` (1986-01 to 2014-02 holding months) | nothing |
+| Sample window | `analysis_config.SAMPLE_START/END` (1986-01 to 2014-02 holding months) | nothing |
 
 `table2_table9_data.py` adds three things on top of the shared signals:
 

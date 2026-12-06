@@ -9,8 +9,8 @@ we never replace it with the next best asset after observing outcomes.
 import numpy as np
 import pandas as pd
 
+from analysis_config import IDENTITY_ATOL, OVERLAP_MODE
 from portfolio_sorts import portfolio_mean, sort_members
-from table4_table5_config import IDENTITY_ATOL, OVERLAP_MODE
 
 
 def maturity_signals(returns):

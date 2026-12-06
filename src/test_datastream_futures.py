@@ -24,7 +24,7 @@ import pull_datastream_futures as puller
 import settings
 from build_futures_panel import build_futures_panel
 from build_futures_returns import build_monthly_returns
-from datastream_config import (
+from data_config import (
     CLEAN_DIR,
     RAW_DIR,
     UNIVERSE_FILE,

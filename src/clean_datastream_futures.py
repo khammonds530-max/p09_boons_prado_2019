@@ -49,7 +49,7 @@ Outputs: ``DATA_DIR/futures/clean_datastream/{ticker}_futures.parquet`` and
 
 import pandas as pd
 
-from datastream_config import (
+from data_config import (
     COVERAGE_FILE,
     DATASTREAM_CLEAN_DIR,
     RAW_DIR,

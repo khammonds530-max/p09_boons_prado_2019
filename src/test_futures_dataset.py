@@ -9,14 +9,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from analysis_config import TABLE2_TABLE9_DATA_DIR as T29_DATA_DIR
 from build_commodity_overview import build_overview
 from build_futures_dataset import (
     SIGNAL_COLUMNS,
     panel_and_returns,
     signals_from_returns,
 )
-from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
-from table2_table9_config import DATA_DIR as T29_DATA_DIR
+from data_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
 
 # ---------------------------------------------------------------------------
 # Unit tests

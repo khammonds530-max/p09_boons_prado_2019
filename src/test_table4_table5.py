@@ -323,7 +323,7 @@ def test_missing_selected_member_does_not_reweight_remaining_assets():
 
 def test_local_real_data_identities_when_cache_exists():
     """Real-data validation skips clean CI; synthetic economic tests always run."""
-    from table4_table5_config import DATA_DIR
+    from analysis_config import TABLE4_TABLE5_DATA_DIR as DATA_DIR
 
     path = DATA_DIR / "components.parquet"
     if not path.exists():

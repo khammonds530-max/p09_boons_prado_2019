@@ -28,9 +28,9 @@ st.set_page_config(
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import extension_analysis as ext
-from analysis_config import N_EXTREME
-from datastream_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
-from settings import END_DATE, config
+from analysis_config import EXTENSION_DIR, N_EXTREME
+from data_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
+from settings import END_DATE
 from table1_figure1 import signals_and_outcomes
 
 # Reference palette (categorical slots 1-2), used by every chart that has legs.
@@ -493,7 +493,7 @@ with tab4:
 # (outputs of `doit extension`; see README "Extension")
 # --------------------------------------------------
 
-EXT_DIR = Path(config("OUTPUT_DIR")) / "extension"
+EXT_DIR = EXTENSION_DIR
 EXT_FILES = [
     "monitor_current_positions", "monitor_tracking", "monitor_rolling",
     "monitor_long_short", "costs_turnover", "costs_net_returns",
@@ -519,7 +519,7 @@ def load_combined():
 
 def event_lines(fig):
     """Mark the end of the paper's sample and the publication date."""
-    for month, text in [(ext.PAPER_SAMPLE[1], "Paper sample ends"), ("2019-02", "Published")]:
+    for month, text in [(ext.PAPER_SAMPLE[1], "Paper sample ends"), (ext.PUBLISHED, "Published")]:
         x = pd.Period(month, freq="M").to_timestamp(how="end")
         fig.add_vline(x=x, line_dash="dash", line_color="#898781")
         fig.add_annotation(x=x, y=1, yref="paper", text=text, showarrow=False,

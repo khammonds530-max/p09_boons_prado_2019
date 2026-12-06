@@ -15,7 +15,6 @@ publication, and everything since publication (the paper appeared in February
   numbers by the rule in ``verdict``, so no statement is typed by hand.
 """
 
-from pathlib import Path
 
 import matplotlib
 
@@ -24,24 +23,28 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from analysis_config import (
+    PAPER_WINDOW,
+    POST_PUBLICATION_START,
+    POST_SAMPLE_START,
+    PUBLISHED,
+    T_SIGNIFICANT,
+    TABLE1_FIGURE1_DIR,
+    UPDATE_DIR,
+)
 from portfolio_sorts import summarize
-from settings import END_DATE, config
+from settings import END_DATE
 
-OUTPUT_DIR = Path(config("OUTPUT_DIR"))
-TABLE1_RETURNS = OUTPUT_DIR / "table1_figure1" / "monthly_portfolio_returns.csv"
-UPDATE_DIR = OUTPUT_DIR / "update"
-
-PAPER_SAMPLE_END = "2014-02"
-PUBLISHED = "2019-02"  # Journal of Finance 74(1), February 2019
+TABLE1_RETURNS = TABLE1_FIGURE1_DIR / "monthly_portfolio_returns.csv"
+PAPER_SAMPLE_END = PAPER_WINDOW[1]
 END_MONTH = pd.Period(END_DATE, freq="M")
 WINDOWS = {
-    "Paper sample": ("1986-02", PAPER_SAMPLE_END),
-    "After the paper's sample": ("2014-03", str(END_MONTH)),
-    "Before publication": ("2014-03", PUBLISHED),
-    "Since publication": ("2019-03", str(END_MONTH)),
-    "Full sample": ("1986-02", str(END_MONTH)),
+    "Paper sample": PAPER_WINDOW,
+    "After the paper's sample": (POST_SAMPLE_START, str(END_MONTH)),
+    "Before publication": (POST_SAMPLE_START, PUBLISHED),
+    "Since publication": (POST_PUBLICATION_START, str(END_MONTH)),
+    "Full sample": (PAPER_WINDOW[0], str(END_MONTH)),
 }
-T_SIGNIFICANT = 1.96
 LABELS = {"bm12": "Basis-momentum", "basis": "Basis (reversed)", "momentum": "Momentum"}
 COLORS = {"bm12": "#2a78d6", "basis": "#eb6834", "momentum": "#1baf7a"}
 INK, MUTED, GRID = "#0b0b0b", "#898781", "#e1e0d9"

@@ -24,13 +24,13 @@ Rows are labelled by formation month t; ``holding_month`` = t + 1.
 
 import pandas as pd
 
+from analysis_config import TABLE2_TABLE9_DATA_DIR as DATA_DIR
 from build_futures_signals import (
     calculate_basis,
     calculate_basis_momentum,
     calculate_momentum,
 )
-from datastream_config import RETURNS_FILE
-from table2_table9_config import DATA_DIR
+from data_config import RETURNS_FILE
 
 
 def load_futures_returns(path=RETURNS_FILE):

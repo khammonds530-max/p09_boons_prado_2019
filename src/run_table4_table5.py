@@ -7,11 +7,15 @@ import os
 import numpy as np
 import pandas as pd
 
+from analysis_config import OVERLAP_MODE, SAMPLE_END, SAMPLE_START, TSTAT_METHOD
+from analysis_config import TABLE4_TABLE5_DATA_DIR as DATA_DIR
+from analysis_config import TABLE4_TABLE5_DIR as OUTPUT_DIR
 from build_futures_signals import calculate_basis
-from datastream_config import (
+from data_config import (
     MANIFEST_FILE,
     PANEL_FILE,
     RETURNS_FILE,
+    UNIVERSE_FILE,
     clean_path,
 )
 from portfolio_sorts import summarize
@@ -20,15 +24,6 @@ from table4_table5 import (
     maturity_signals,
     table4_series,
     table5_series,
-)
-from table4_table5_config import (
-    DATA_DIR,
-    OUTPUT_DIR,
-    OVERLAP_MODE,
-    SAMPLE_END,
-    SAMPLE_START,
-    TSTAT_METHOD,
-    UNIVERSE_FILE,
 )
 
 BLOCKS = ["bm12", "bm23", "bm23|bm12", "bm34", "bm34|bm12"]
@@ -412,7 +407,8 @@ def main():
             for name in [
                 "src/table4_table5.py",
                 "src/run_table4_table5.py",
-                "src/table4_table5_config.py",
+                "src/analysis_config.py",
+                "src/portfolio_sorts.py",
                 "src/build_futures_panel.py",
                 "src/build_futures_returns.py",
                 "src/build_futures_signals.py",

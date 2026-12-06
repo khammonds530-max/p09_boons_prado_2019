@@ -12,17 +12,16 @@ markets by open interest), not to match the paper.
 Output: ``OUTPUT_DIR/replication/basis_spreading_diagnostic.csv`` and ``.tex``.
 """
 
-from pathlib import Path
 
 import pandas as pd
 
 import extension_analysis as ext
-from datastream_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
-from settings import config
+from analysis_config import PAPER_WINDOW, REPLICATION_DIR
+from data_config import PANEL_FILE, RETURNS_FILE, UNIVERSE_FILE, clean_path
 from table1_figure1 import signals_and_outcomes
 
-OUTPUT_DIR = Path(config("OUTPUT_DIR")) / "replication"
-PAPER_SAMPLE = ("1986-02", "2014-02")
+OUTPUT_DIR = REPLICATION_DIR
+PAPER_SAMPLE = PAPER_WINDOW
 PAPER = {"spreading": (0.27, 0.28), "nearby": (-6.07, -1.48)}  # 2017 manuscript Table 1, post-1986
 
 # Markets with strongly seasonal futures curves, which contribute most of the gap.

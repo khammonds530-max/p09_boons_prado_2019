@@ -15,15 +15,12 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 
+from analysis_config import SAMPLE_END, SAMPLE_START
+from analysis_config import TABLE2_TABLE9_DIR as OUTPUT_DIR
+from analysis_config import TABLE4_TABLE5_DATA_DIR as TABLE45_DATA_DIR
+from data_config import CLEAN_DIR
 from run_table2_table9 import paper_targets, within_sample
 from table2_regressions import pooled_regression
-from table2_table9_config import (
-    CLEAN_DIR,
-    OUTPUT_DIR,
-    SAMPLE_END,
-    SAMPLE_START,
-    TABLE45_DATA_DIR,
-)
 from table2_table9_data import (
     build_characteristics,
     curvature_and_slope_change,

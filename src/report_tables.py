@@ -16,18 +16,12 @@ generated CSV outputs:
 Outputs go to ``OUTPUT_DIR/report``.
 """
 
-from pathlib import Path
 
 import pandas as pd
 
-from settings import END_DATE, config
-
-OUTPUT_DIR = Path(config("OUTPUT_DIR"))
-DATA_DIR = Path(config("DATA_DIR"))
-REPORT_DIR = OUTPUT_DIR / "report"
-TABLE1_TARGETS = Path(config("MANUAL_DATA_DIR")) / "paper_table1_post1986.csv"
-
-T_SIGNIFICANT = 1.96
+from analysis_config import DATA_DIR, OUTPUT_DIR, REPORT_DIR, T_SIGNIFICANT
+from data_config import PAPER_TABLE1_FILE as TABLE1_TARGETS
+from settings import END_DATE
 
 
 def tex_escape(text):

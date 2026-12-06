@@ -12,7 +12,7 @@ Runs the shared panel, return and signal builders on the clean Datastream files 
 
 The files cover everything the clean data cover, through ``END_DATE`` of
 ``settings.py``; the replication exhibits restrict themselves to the paper's
-sample. They are written to ``DATA_DIR/futures`` (see ``datastream_config``)
+sample. They are written to ``DATA_DIR/futures`` (see ``data_config``)
 and read by the dashboard, the commodity overview and the coverage plot.
 ``table2_table9_data.py`` uses ``panel_and_returns`` from here, so the
 regressions and these files apply the same rules.
@@ -28,7 +28,7 @@ from build_futures_signals import (
     calculate_basis_momentum,
     calculate_momentum,
 )
-from datastream_config import (
+from data_config import (
     CLEAN_DIR,
     PANEL_FILE,
     RETURNS_FILE,

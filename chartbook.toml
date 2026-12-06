@@ -12,11 +12,6 @@ build = "doit"
 [notebooks]
 
 
-[notebooks.01_example_notebook_interactive]
-name = "Example Notebook Interactive"
-description = "Example notebook for demonstrating how to construct a Chartbook notebook."
-path = "_output/01_example_notebook_interactive.ipynb"
-
 [notebooks.table4_table5]
 name = "Tables 4 and 5: maturity and spot/roll analysis"
 description = "WRDS replication of course Tables 4 and 5, with sample diagnostics."

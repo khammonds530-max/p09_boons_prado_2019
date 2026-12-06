@@ -18,14 +18,16 @@ Every function here is pure: it takes data frames and returns data frames.
 import numpy as np
 import pandas as pd
 
+from analysis_config import PAPER_WINDOW as PAPER_SAMPLE
+
+# Sample windows come from analysis_config, shared with Table 1 and the update.
+from analysis_config import (  # noqa: F401 (re-exported to run_extension and the dashboard)
+    POST_PUBLICATION_START,
+    POST_SAMPLE_START,
+    PUBLISHED,
+)
 from portfolio_sorts import summarize
 from table1_figure1 import portfolios_from_combined
-
-# Holding-month windows, consistent with Table 1's PERIODS: the paper's own
-# post-1986 column ends in 2014-02 and the paper was published in February 2019.
-PAPER_SAMPLE = ("1986-02", "2014-02")
-POST_SAMPLE_START = "2014-03"
-POST_PUBLICATION_START = "2019-03"
 
 ROLLING_MONTHS = 60
 COST_GRID_BPS = [0, 2, 5, 10, 20, 50]

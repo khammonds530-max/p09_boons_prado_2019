@@ -26,20 +26,14 @@ Outputs in ``OUTPUT_DIR/replication``: ``tolerance_table.csv``, ``.tex``, and a
 generated ``results.md``.
 """
 
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from settings import config
-
-BASE_DIR = Path(config("BASE_DIR"))
-OUTPUT_DIR = Path(config("OUTPUT_DIR"))
-REPLICATION_DIR = OUTPUT_DIR / "replication"
-TABLE1_TARGETS = Path(config("MANUAL_DATA_DIR")) / "paper_table1_post1986.csv"
+from analysis_config import OUTPUT_DIR, REPLICATION_DIR, T_SIGNIFICANT
+from data_config import PAPER_TABLE1_FILE as TABLE1_TARGETS
 
 SE_MULTIPLE = 2.0
-T_SIGNIFICANT = 1.96
 SIGNAL_NAMES = {"bm12": "BM", "basis": "Basis", "momentum": "Momentum"}
 
 

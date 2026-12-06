@@ -1,8 +1,8 @@
-"""Paths and the committed series map for the WRDS Datastream futures data.
+"""Data paths and the committed series map, for both futures sources.
 
-One place for the locations that the pull (``pull_datastream_futures.py``),
-the cleaning step (``clean_datastream_futures.py``), ``dodo.py`` and the
-analysis scripts share. Locations come from ``settings.config("DATA_DIR")``, so
+One place for the locations that the pulls (``pull_datastream_futures.py``,
+``pull_databento_futures.py``), the cleaning and combining steps, ``dodo.py``
+and the analysis scripts share. Locations come from ``settings.config("DATA_DIR")``, so
 ``DATA_DIR`` in ``.env`` moves them; the data window comes from the committed
 constants in ``settings.py``.
 
@@ -55,6 +55,8 @@ SIGNALS_FILE = FUTURES_DIR / "futures_signals.parquet"
 
 SERIES_FILE = MANUAL_DATA_DIR / "datastream_series.csv"
 UNIVERSE_FILE = MANUAL_DATA_DIR / "commodity_universe.csv"
+# The paper's post-1986 Table 1 values, transcribed for the comparison with it.
+PAPER_TABLE1_FILE = MANUAL_DATA_DIR / "paper_table1_post1986.csv"
 
 
 def load_series_map(path=SERIES_FILE):
