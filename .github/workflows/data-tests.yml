@@ -1,4 +1,4 @@
-name: Datastream futures pull and cleaning
+name: Futures data (Datastream, Databento) and validation
 on: [push, pull_request]
 jobs:
   test:
@@ -10,5 +10,6 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install 'numpy>=1.26,<3' 'pandas>=2.2,<3' pyarrow pytest python-decouple
       # Unit tests run on hand-built frames. The validation tests need the WRDS
-      # data (credentials) and skip here with a message saying what to run.
-      - run: python -m pytest -q -rs src/test_datastream_futures.py src/test_futures_dataset.py
+      # and Databento data (credentials) and skip here with a message saying
+      # what to run.
+      - run: python -m pytest -q -rs src/test_datastream_futures.py src/test_futures_dataset.py src/test_databento.py

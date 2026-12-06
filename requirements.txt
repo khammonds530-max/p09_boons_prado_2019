@@ -38,6 +38,9 @@ linearmodels>=6.1
 # WRDS data access (the wrds package reads the password from ~/.pgpass)
 wrds>=3.3,<4
 
+# Databento historical CME Group futures (GLBX.MDP3); key in .env
+databento>=0.40
+
 # Jupyter dependencies
 jupyter
 jupyterlab

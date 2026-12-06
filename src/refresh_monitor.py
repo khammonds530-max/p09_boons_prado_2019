@@ -4,6 +4,9 @@
     python src/refresh_monitor.py --check      # only report what WRDS has
     python src/refresh_monitor.py --month 2026-06   # set the month by hand
 
+The CME commodities come from Databento (current to the latest session) and the
+ICE softs from WRDS Datastream, so each commodity is dated from its own source.
+
 ``END_DATE`` is a committed constant in ``src/settings.py`` (two people who
 build the same commit must get the same bytes), so a refresh edits that one
 line and leaves it for you to commit. The new ``END_DATE`` is the last month
@@ -25,6 +28,9 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from datastream_config import complete_month
+
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_FILE = ROOT / "src" / "settings.py"
 END_DATE_LINE = re.compile(
@@ -40,19 +46,6 @@ WHERE c.contrname = %(contrname)s
   AND c.isocurrcode = 'USD'
   AND p.settlement IS NOT NULL
 """
-
-
-def complete_month(last_date):
-    """Last calendar month fully covered by data ending on ``last_date``.
-
-    The month of ``last_date`` counts only if the data reach its last business
-    day (Monday to Friday). An exchange holiday on that day makes the rule wait
-    one more month, which is the safe direction.
-    """
-    last_date = pd.Timestamp(last_date).normalize()
-    month = last_date.to_period("M")
-    last_business_day = pd.offsets.BMonthEnd().rollforward(month.to_timestamp())
-    return month if last_date >= last_business_day else month - 1
 
 
 def common_complete_month(last_dates):
@@ -98,6 +91,30 @@ def latest_dates_from_wrds():
         db.close()
 
 
+def latest_dates_from_databento():
+    """Last available Databento date for each CME commodity (GLBX.MDP3 is current).
+
+    Databento serves every listed contract up to the latest session, so a CME
+    commodity is as current as the dataset itself.
+    """
+    sys.path.insert(0, str(ROOT / "src"))
+    from datastream_config import load_series_map
+    from pull_databento_futures import DATASET, client_from_env, databento_roots
+
+    end = pd.Timestamp(client_from_env().metadata.get_dataset_range(dataset=DATASET)["end"])
+    end = end.tz_localize(None) if end.tzinfo else end
+    # The last session is only complete once its final settlement is out.
+    last_session = (end - pd.Timedelta(days=1)).normalize()
+    return {c: last_session for c in databento_roots(load_series_map()).commodity.unique()}
+
+
+def latest_dates():
+    """Each commodity's latest date from its source: Databento for CME, WRDS otherwise."""
+    latest = latest_dates_from_wrds()
+    latest.update(latest_dates_from_databento())
+    return latest
+
+
 def main(argv=None):
     """Find the newest complete month, update END_DATE and rebuild with doit."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -110,7 +127,7 @@ def main(argv=None):
     if args.month:
         target = pd.Period(args.month, freq="M")
     else:
-        latest = latest_dates_from_wrds()
+        latest = latest_dates()
         for commodity, date in sorted(latest.items(), key=lambda item: item[1]):
             print(f"  {commodity:15} last settlement {date.date()}  complete through "
                   f"{complete_month(date)}")

@@ -150,6 +150,7 @@ else:
 ## Credentials default to empty so that every module imports, and the offline
 ## test suite runs, on a machine with no .env (for example the CI runner).
 defaults["WRDS_USERNAME"] = ""
+defaults["DATABENTO_API_KEY"] = ""
 
 ## The data window: committed constants, not settings. Two people with
 ## different `.env` files who build the same commit must get the same bytes, so

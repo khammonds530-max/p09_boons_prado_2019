@@ -5,44 +5,47 @@ p09_boons_prado_2019
 
 Replication of Boons and Prado (2019) - Basis-Momentum.
 
-## Data: WRDS Datastream futures
+## Data: WRDS Datastream and Databento futures
 
-All replication analyses use a shared WRDS Datastream commodity futures
-dataset. On the first run, WRDS Datastream access is required. Copy
-`.env.example` to `.env` and set `WRDS_USERNAME`. Configure your WRDS
-password in your local `~/.pgpass` file.
+Two licensed sources, combined into one monthly contract panel:
 
-From the repository root, with the project environment activated, run:
+| Source | Commodities | Period used | Access |
+|---|---|---|---|
+| **WRDS Datastream** (`tr_ds_fut`) | all 21 | from 1973 to its last complete month (CME contracts end in March 2026 in the current WRDS snapshot; the ICE softs run to the present) | `WRDS_USERNAME` in `.env`, password in `~/.pgpass` |
+| **Databento** (`GLBX.MDP3`, CME Globex) | the 17 CME Group commodities | from June 2010; used after Datastream ends, and to validate Datastream where both exist | `DATABENTO_API_KEY` in `.env` (course subscription) |
 
-```bash
-doit
-```
-
-The pipeline automatically downloads missing or invalid raw files, validates
-the local cache, cleans the futures data, builds the shared monthly panel,
-returns and signals, and generates the replication tables and figures.
-
-Subsequent runs reuse validated local data without requiring a WRDS
-connection. Raw licensed data and credentials must not be committed to Git.
-
-To run the tests and launch the interactive dashboard:
+The replication sample (1986–2014) is therefore pure Datastream, and Databento
+brings the CME commodities up to date for the update and the monitor.
 
 ```bash
+cp .env.example .env     # set WRDS_USERNAME and DATABENTO_API_KEY
+doit                     # pulls (first run only), cleans, combines, validates, builds everything
 python -m pytest -q src/
 streamlit run dashboard/app.py
 ```
 
+Later runs reuse the local caches and need no connection. Licensed data and
+credentials are never committed: everything pulled goes to the git-ignored
+`_data/futures/`.
+
+**Pipeline.**
+
+| Task | What it does |
+|---|---|
+| `futures_pull` | WRDS Datastream: last settlement of every contract in every month, 32 series (`src/pull_datastream_futures.py`) |
+| `futures_clean` | Datastream cleaning rules and splices (`src/clean_datastream_futures.py`) → `_data/futures/clean_datastream/` |
+| `futures_databento_pull` | Databento: final settlement of every outright CME contract at each month-end, priced with `get_cost` first; only new month-ends are downloaded (`src/pull_databento_futures.py`) |
+| `futures_databento_clean` | Databento into the same contract-month schema (`src/clean_databento_futures.py`) → `_data/futures/databento/clean/` |
+| `futures_combine` | Datastream through its last complete month, then Databento; contracts matched by delivery month (`src/combine_futures_sources.py`) → `_data/futures/clean/`, `sources.csv` |
+| `futures_validation` | Datastream vs Databento on the overlap: settlements and first-nearby returns, with tolerances fixed in advance (`src/validate_databento.py`) → `_output/validation/` |
+| `futures_dataset` | the four-nearby panel, same-contract returns and signals (`futures_monthly_*.parquet`), read by every exhibit and the dashboard |
+| `futures_overview` | `_output/commodity_overview.csv` and `_output/futures_data_coverage.png` |
+
 The window is committed in `src/settings.py` (`START_DATE`, `PAPER_END_DATE`,
-`END_DATE`), never read from `.env`. The 21 commodities and the Datastream
-series behind each one, including the rough rice, gasoline and lumber splices,
-are in `data_manual/datastream_series.csv`. Raw files, a provenance manifest,
-the clean per-commodity files and a coverage table go to the ignored
-`_data/futures/`. `futures_dataset` runs Kayla's panel, return and signal
-builders on the clean files and saves `futures_monthly_panel.parquet`,
-`futures_monthly_returns.parquet` and `futures_signals.parquet` there (all
-months through `END_DATE`; read by the dashboard). `futures_overview` writes
-`_output/commodity_overview.csv` (paper sample) and
-`_output/futures_data_coverage.png`. See
+`END_DATE`), never read from `.env`; `python src/refresh_monitor.py` moves
+`END_DATE` to the newest month both sources cover. The 21 commodities and the
+Datastream series behind each one, including the rough rice, gasoline and
+lumber splices, are in `data_manual/datastream_series.csv`. See
 [data methods](docs_src/site/data_pull_methodology.md).
 
 ## Part 2 — Table 1 and Figure 1

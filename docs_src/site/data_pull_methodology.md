@@ -1,8 +1,9 @@
-# Data — WRDS Datastream commodity futures
+# Data — WRDS Datastream and Databento commodity futures
 
-Every exhibit is built from one pull of WRDS Datastream futures (`tr_ds_fut`)
-and one cleaning step. This page says what is pulled, how it is cleaned, what
-the validation tests found, and where the data differ from the paper's.
+Every exhibit is built from WRDS Datastream futures (`tr_ds_fut`), extended
+for the CME commodities with Databento (`GLBX.MDP3`) after Datastream ends.
+This page says what is pulled, how it is cleaned and combined, what the
+validation found, and where the data differ from the paper's.
 
 ## Run
 
@@ -121,6 +122,61 @@ therefore no longer pulled or reconciled against; it would fail the check
 above. Datastream also gives the March 2007 NYMEX gasoline and heating oil
 contracts February's last trading day; the panel's `futcode` tie-break still
 orders them correctly.
+
+## Databento (CME Group, from June 2010)
+
+Databento's CME Globex feed covers 17 of the 21 commodities (not the ICE softs)
+from 2010-06-06. Like the WRDS pull, the Databento pull keeps one settlement per
+contract per month-end; Databento cannot filter that on its side, so each
+request is a 36-hour window from the start of the month's last weekday:
+
+- **Contracts:** `symbology.resolve` on each root's parent symbol (`ZC.FUT`,
+  free) lists every child symbol; calendar spreads, strips and user-defined
+  spreads are dropped and the outright contracts are requested by instrument id
+  (raw symbols such as `ZCN0` repeat every decade).
+- **Settlements:** `statistics` schema, `stat_type` 3 (settlement) and 9 (open
+  interest); the final settlement is preferred to the preliminary one. The
+  window holds the final settlement of the last weekday and of the day before
+  (a fallback when the last weekday is a holiday).
+- **Definitions:** `definition` schema, once per contract, for its expiration
+  (last trading day) and maturity (delivery month).
+- **Cost and caching:** every request is priced with `metadata.get_cost` first
+  and the pull stops if any costs more than $0 (the course subscription makes
+  them free). Month-ends already pulled are listed in
+  `_data/futures/databento/manifest.json` and never requested again; with
+  nothing new the task makes no API call. About 0.3–0.5 GB is downloaded once;
+  the stored month-end data are a few MB.
+
+`clean_databento_futures.py` writes the same contract-month schema as the
+Datastream cleaning (delivery windows from the series map, so lumber is LBS
+then LBR; zero settlements dropped; instrument ids offset so they cannot clash
+with Datastream codes).
+
+**Combining.** `combine_futures_sources.py` keeps Datastream through each
+commodity's last complete month and appends Databento's later months. A
+Databento contract that Datastream also lists takes its Datastream code, so a
+position held across the switch is still one contract. With the current WRDS
+snapshot the switch is after March 2026 for the CME commodities; the ICE softs
+are Datastream throughout. `sources.csv` records each commodity's switch month.
+
+## Validation against Databento (`src/validate_databento.py`)
+
+The course's validation for this project is to reconcile Datastream with
+Databento where both exist (June 2010 to Datastream's end). Both report the
+exchange's settlements, so they should agree almost exactly. Tolerances were
+fixed before the comparison was first run (2026-12-05) and are asserted in
+`src/test_databento.py`:
+
+| Check, per commodity | Tolerance |
+|---|---|
+| Month-end settlements of the same contract on the same date | ≥99% within 0.05% |
+| First-nearby monthly returns, each source through the same panel code | ≥95% within 0.10 percentage points; correlation ≥0.99 |
+| Same first-nearby contract selected | ≥95% of months |
+| Matched months | ≥60 |
+
+Outputs: `_output/validation/databento_validation.csv` (one row per commodity),
+`databento_exceptions.csv` (every comparison outside tolerance),
+`databento_validation.png` and the generated `results.md`.
 
 ## Differences from the paper's data
 
