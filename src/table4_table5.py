@@ -13,31 +13,6 @@ from analysis_config import IDENTITY_ATOL, OVERLAP_MODE
 from portfolio_sorts import portfolio_mean, sort_members
 
 
-def maturity_signals(returns):
-    """Compound 12 realized calendar months, then difference nearby momentums."""
-    frames = []
-    for commodity, group in returns.groupby("commodity"):
-        wide = group.assign(month=pd.PeriodIndex(group.month, freq="M")).pivot(
-            index="month", columns="nearby_rank", values="monthly_return"
-        )
-        wide = wide.reindex(
-            index=pd.period_range(wide.index.min(), wide.index.max(), freq="M"),
-            columns=[1, 2, 3, 4],
-        )
-        # At formation t, the return stored at t-1 has just become observable.
-        momentum = (1 + wide.shift(1)).rolling(12, min_periods=12).apply(
-            np.prod, raw=True
-        ) - 1
-        out = pd.DataFrame(index=wide.index)
-        out["commodity"] = commodity
-        out["momentum"] = momentum[1]
-        for a, b in [(1, 2), (2, 3), (3, 4)]:
-            out[f"bm{a}{b}"] = momentum[a] - momentum[b]
-        out.index.name = "month"
-        frames.append(out.reset_index())
-    return pd.concat(frames, ignore_index=True)
-
-
 def decomposition(raw, panel, returns):
     """Trace the previously held first contract to the current roll-date price.
 

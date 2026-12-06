@@ -10,7 +10,7 @@ import pandas as pd
 from analysis_config import OVERLAP_MODE, SAMPLE_END, SAMPLE_START, TSTAT_METHOD
 from analysis_config import TABLE4_TABLE5_DATA_DIR as DATA_DIR
 from analysis_config import TABLE4_TABLE5_DIR as OUTPUT_DIR
-from build_futures_signals import calculate_basis
+from build_futures_signals import calculate_basis, maturity_signals
 from data_config import (
     MANIFEST_FILE,
     PANEL_FILE,
@@ -21,7 +21,6 @@ from data_config import (
 from portfolio_sorts import summarize
 from table4_table5 import (
     decomposition,
-    maturity_signals,
     table4_series,
     table5_series,
 )

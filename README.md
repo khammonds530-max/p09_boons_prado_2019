@@ -109,7 +109,7 @@ python -m pytest -q src/test_table2_table9.py
 
 Results are written to `_output/table2_table9/`: `table2`, `table2_panel_c`, `table9` and
 `table9_panel_a` (as CSV, report-ready LaTeX and HTML), plus `results.md`, `paper_comparison.csv` and
-`cross_checks.csv`. On 1986-01 to 2014-02 holding months, the basis-momentum coefficients
+`cross_checks.csv` (agreement with the Tables 4/5 signals and portfolios). On 1986-01 to 2014-02 holding months, the basis-momentum coefficients
 and spanning alphas are close to the paper's post-1986 estimates. Differences are reported,
 not tuned away. See [Tables 2 and 9 methods](docs_src/site/table2_table9_methodology.md).
 
@@ -125,9 +125,9 @@ environment: the task calls `python`, and a different interpreter on your `PATH`
 
 | | Paper | Ours |
 |---|---|---|
-| λ_BM nearby, model (7) | 8.22 (t 4.09) | 8.50 (t 4.06) |
-| λ_BM spreading, model (7) | 2.75 (t 5.10) | 3.00 (t 5.38) |
-| BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi | 14.10 / 12.46 | 14.84 / 13.93 |
+| λ_BM nearby, model (7) | 8.22 (t 4.09) | 8.74 (t 4.16) |
+| λ_BM spreading, model (7) | 2.75 (t 5.10) | 3.02 (t 5.39) |
+| BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi | 14.10 / 12.46 | 14.72 / 13.83 |
 
 Basis-momentum predicts nearby and spreading returns, momentum is subsumed, and neither
 benchmark model spans the basis-momentum factors, as in the paper.
@@ -137,7 +137,7 @@ benchmark model spans the basis-momentum factors, as in the paper.
 - *Sample and universe match the paper's post-1986 column:* holding months 1986-01 to
   2014-02 and the paper's 21 "small sample" commodities. Comparisons with the paper's
   1960–2014 numbers show lower t statistics and factor means because the sample is shorter.
-- *Basis coefficient:* 12.31 (t 2.78) vs 3.64 (t 0.96) in model (7). It has the same sign
+- *Basis coefficient:* 12.22 (t 2.76) vs 3.64 (t 0.96) in model (7). It has the same sign
   and is about 1.5 standard errors apart. A likely cause, not tested here, is CRB vs
   Datastream curve prices.
 - *Panel C (spreading):* the paper reports it for 1960–2014 only. WRDS Datastream starts
@@ -152,8 +152,9 @@ trading day are after month t+2, as in the paper (Section 2.1). Crude oil, heati
 gasoline expire the month before delivery, so filtering on delivery month alone held them one
 contract too close to expiry; the old rule is kept as a robustness note in the methodology page.
 
-**Open item:** `calculate_basis_momentum` can bridge a one-month
-gap (Rough Rice, 1987-11, recorded in `_output/table2_table9/cross_checks.csv`).
+**Signals:** every exhibit computes basis, momentum and basis-momentum with the same
+functions (`src/build_futures_signals.py`), on a full monthly calendar, so a missing month
+is never bridged.
 
 ## Tables 4 and 5 — maturity effects and spot/roll decomposition
 

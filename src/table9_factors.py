@@ -9,12 +9,11 @@ Factors (all equal-weighted, rebalanced monthly; labelled by holding month):
 * ``mom_nb``:             nearby High4-minus-Low4 return, momentum sort
 * ``avg_nb``:             equal-weighted nearby return of all commodities
 
-The portfolio rules are the shared ones (``table4_table5``): fixed High4/Mid/Low4 sorts
-on information at t, alphabetical tie-breaks, a common signal universe, and a
+The portfolio rules are the shared ones (``portfolio_sorts``): fixed High4/Mid/Low4
+sorts on information at t, alphabetical tie-breaks, a common signal universe, and a
 portfolio-month is missing if any preselected member's outcome is missing (no
-reweighting after observing outcomes). Reusing them keeps these factors equal
-to the High4-Low4 series in the Table 5 in every common month except where
-the shared and the Table 4/5 signal availability differ (see ``cross_checks.csv``).
+reweighting after observing outcomes). With the shared signals, these factors
+equal the Table 5 High4-Low4 series in every month (see ``cross_checks.csv``).
 """
 
 import numpy as np

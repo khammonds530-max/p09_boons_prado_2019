@@ -84,12 +84,12 @@ The headline comparable numbers (post-1986) line up closely:
 
 | Statistic | Paper post-1986 | This replication |
 |---|---|---|
-| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.50 (4.06) |
-| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 3.00 (5.38) |
-| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.84 (3.77) |
-| Table 9 BM nearby α, BGR | 12.46 (3.65) | 13.93 (4.07) |
-| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.73 (6.47) |
-| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.99 (5.72) |
+| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.74 (4.16) |
+| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 3.02 (5.39) |
+| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.72 (3.74) |
+| Table 9 BM nearby α, BGR | 12.46 (3.65) | 13.83 (4.05) |
+| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.73 (6.46) |
+| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.97 (5.70) |
 
 This table is written by hand for the reader. The authoritative values come
 from code, in `paper_comparison.csv` and `results.md`.
@@ -104,9 +104,9 @@ per-commodity returns reproduce the paper's Table IA.I: Rough Rice volatility is
 **Differences worth discussing:**
 
 1. **Basis is not subsumed in our sample.** In model (7) the nearby coefficient is
-   12.31 (t 2.78), against the paper's post-1986 3.64 (t 0.96), and the spreading
-   coefficient 6.76 (t 3.40) against 1.86 (t 1.21). Basis-momentum itself
-   matches (8.50 vs 8.22; 3.00 vs 2.75), and so does its subsumption of momentum.
+   12.22 (t 2.76), against the paper's post-1986 3.64 (t 0.96), and the spreading
+   coefficient 6.75 (t 3.40) against 1.86 (t 1.21). Basis-momentum itself
+   matches (8.74 vs 8.22; 3.02 vs 2.75), and so does its subsumption of momentum.
    See *Basis and spreading returns* below.
 2. **Panel C restriction.** `lambda_M = -lambda_M^T2` is not rejected for nearby
    returns. For spreading returns the coefficient sum is −0.34, close to the −0.36
@@ -134,7 +134,7 @@ The paper finds that basis-momentum is "the only robust predictor of spreading
 returns" and that basis adds nothing once basis-momentum is included. In our
 data basis predicts spreading returns on its own (model (5): 5.48, t 2.94,
 against the paper's full-sample 0.26, t 0.24) and alongside basis-momentum
-(model (7): 6.76, t 3.40), and Table 1's basis High4–Low4 spreading return is
+(model (7): 6.75, t 3.40), and Table 1's basis High4–Low4 spreading return is
 2.84% (t 3.11) against 0.27% (t 0.28). Basis-momentum's own coefficient barely
 changes when basis is added (3.11 to 3.00), so in our data the two carry largely
 separate information: basis-momentum is distinct, but basis is not redundant.
@@ -175,22 +175,24 @@ data.
 
 ## Validation against Tables 4 and 5 (`cross_checks.csv`)
 
-The shared signals equal the independently coded Table 4/5 signals to machine
-precision on every jointly available observation. Basis-momentum availability
-differs in one commodity-month:
+All exhibits use the same signal functions (`build_futures_signals.py`), and
+the cross-checks confirm it: the signals equal the Table 4/5 signals on every
+observation, and the Table 9 factors equal the Table 5 High4 − Low4 series in
+every month, to machine precision.
 
-- **Rough Rice 1987-11.** A second-nearby row is missing in 1986-11.
-  `calculate_basis_momentum` shifts realized returns by row, not by calendar
-  month, so it bridges the gap and uses one stale return. The Table 4/5 code correctly
-  leaves this value missing.
+**Signal fix.** An earlier version of `calculate_basis_momentum` and
+`calculate_momentum` shifted realized returns by row rather than by calendar
+month. Where a contract's row was missing, the 12-month window reached one month
+further back instead of leaving the signal missing. In the reported sample this
+affected one commodity-month (Rough Rice 1987-11, holding month 1987-12: its
+second-nearby row is missing in 1986-11); four pre-1986 commodity-months were also
+affected. The functions now compound on a full monthly calendar, as the Table
+4/5 code always did. The fix moved model (7) λ_BM nearby from 8.50 (t 4.06) to
+8.74 (t 4.16) and the Szymanowska nearby alpha from 14.84 (t 3.77) to 14.72
+(t 3.74); every tolerance pass or fail is unchanged.
 
 (Before the HU/RBOB splice, gasoline 2006-10 also differed, because the HU
 series ended there; the splice removed that case.)
-
-The only factor-month affected is holding month 1987-12. Every other month
-equals the Table 5 High4 − Low4 series exactly. **Possible change:**
-reindexing to a full calendar inside `calculate_basis_momentum`, as the Table 4/5 code
-does, would remove this case.
 
 ## Roll rule and robustness
 
@@ -208,14 +210,15 @@ Under the old delivery-month rule the conclusions are the same:
 
 | Statistic | Paper post-1986 | Paper rule (reported) | Delivery-month rule |
 |---|---|---|---|
-| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.50 (4.06) | 8.38 (4.11) |
-| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 3.00 (5.38) | 2.79 (5.30) |
-| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.84 (3.77) | 14.33 (3.67) |
-| Table 9 BM nearby α, BGR | 12.46 (3.65) | 13.93 (4.07) | 12.35 (3.73) |
-| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.73 (6.47) | 5.23 (5.65) |
-| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.99 (5.72) | 4.34 (4.88) |
+| Table 2 (7) λ_BM, nearby | 8.22 (4.09) | 8.74 (4.16) | 8.38 (4.11) |
+| Table 2 (7) λ_BM, spreading | 2.75 (5.10) | 3.02 (5.39) | 2.79 (5.30) |
+| Table 9 BM nearby α, Szymanowska | 14.10 (3.72) | 14.72 (3.74) | 14.33 (3.67) |
+| Table 9 BM nearby α, BGR | 12.46 (3.65) | 13.83 (4.05) | 12.35 (3.73) |
+| Table 9 BM spreading α, Szymanowska | 4.50 (5.43) | 5.73 (6.46) | 5.23 (5.65) |
+| Table 9 BM spreading α, BGR | 4.61 (5.19) | 4.97 (5.70) | 4.34 (4.88) |
 
-The delivery-month rule happens to sit closer to the paper's Table 9 alphas.
+The delivery-month column was computed before the signal fix described above (it
+moves the reported column by one Rough Rice observation). The delivery-month rule happens to sit closer to the paper's Table 9 alphas.
 We report the paper's stated rule rather than the one that matches better.
 
 ## Outputs

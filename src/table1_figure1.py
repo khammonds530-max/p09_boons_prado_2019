@@ -18,8 +18,8 @@ from analysis_config import (
     SAMPLE_END,
     SAMPLE_START,
 )
+from build_futures_signals import maturity_signals
 from portfolio_sorts import portfolio_mean, sort_members, summarize
-from table4_table5 import maturity_signals
 
 SIGNALS = ["bm12", "basis", "momentum"]
 

@@ -66,6 +66,25 @@ def test_signals_keep_months_without_momentum():
     assert signals.momentum.isna().sum() >= 11
 
 
+def test_basis_momentum_does_not_bridge_a_missing_row():
+    """A missing second-nearby row leaves BM missing for the next 12 months.
+
+    Rough Rice has no second-nearby row in 1986-11; counting rows instead of
+    calendar months used to fill the window with an older return.
+    """
+    months = pd.period_range("2019-01", periods=38, freq="M").astype(str)
+    returns = pd.DataFrame([
+        {"commodity": "X", "month": m, "nearby_rank": r, "settlement": 100.0 + r,
+         "monthly_return": 0.01 * r}
+        for m in months for r in [1, 2] if not (m == "2020-06" and r == 2)
+    ])
+    signals = signals_from_returns(returns).set_index("month")
+    window = [str(p) for p in pd.period_range("2020-07", "2021-06", freq="M")]
+    assert signals.loc[window, "basis_momentum"].isna().all()
+    assert signals.loc[window, "momentum"].notna().all()
+    assert signals.loc["2021-07", "basis_momentum"] == pytest.approx(1.01**12 - 1.02**12)
+
+
 def test_overview_stops_at_sample_end():
     """Months after the sample end do not enter the overview."""
     returns = pd.DataFrame([

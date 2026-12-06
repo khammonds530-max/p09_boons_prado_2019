@@ -6,11 +6,11 @@ import pytest
 
 from build_futures_panel import build_futures_panel
 from build_futures_returns import build_monthly_returns
+from build_futures_signals import maturity_signals
 from portfolio_sorts import portfolio_mean, sort_members, summary_stats
 from run_table4_table5 import within_sample
 from table4_table5 import (
     decomposition,
-    maturity_signals,
     overlap_count,
     table4_series,
     table5_series,
