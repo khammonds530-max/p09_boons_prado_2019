@@ -6,8 +6,10 @@ calculations without modifying the fixed historical replication datasets.
 """
 
 import json
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 import pandas as pd
 from filelock import FileLock, Timeout
@@ -331,11 +333,19 @@ def build_monitor_dataset(raws, selected, current_month):
         if clean.empty:
             raise ValueError(f"No clean data for {ticker}")
 
-        latest_date = clean["date_"].max()
+        # Exclude observations after the contract's last trading day.
+        eligible = clean[
+            clean["date_"] <= clean["lasttrddate"]
+        ].copy()
+
+        if eligible.empty:
+            raise ValueError(f"No eligible curve data for {ticker}")
+
+        latest_date = eligible["date_"].max()
 
         # Latest available curve, including the incomplete month.
-        latest_curve = clean[
-            clean["date_"] == latest_date
+        latest_curve = eligible[
+            eligible["date_"] == latest_date
         ].copy()
 
         latest_curve["commodity"] = commodity
@@ -473,6 +483,63 @@ def weekly_curve_comparison(daily_curves, ticker):
         comparison.sort_values("delivery_month"),
     )
 
+def current_snapshot_dir():
+    """Resolve the currently published monitor snapshot."""
+
+    pointer = MONITOR_DIR / "current.json"
+
+    # Support existing monitor data before the first snapshot update.
+    if not pointer.exists():
+        return MONITOR_DIR
+
+    snapshot = json.loads(pointer.read_text())["snapshot"]
+
+    return MONITOR_DIR / "snapshots" / snapshot
+
+
+def publish_snapshot(datasets, metadata):
+    """Publish a complete monitor snapshot only after all writes succeed."""
+
+    snapshots_dir = MONITOR_DIR / "snapshots"
+    snapshots_dir.mkdir(parents=True, exist_ok=True)
+
+    snapshot_name = f"snapshot_{uuid4().hex}"
+    snapshot_dir = snapshots_dir / snapshot_name
+    snapshot_dir.mkdir()
+
+    pointer = MONITOR_DIR / "current.json"
+    temporary = MONITOR_DIR / "current.tmp.json"
+
+    try:
+        # Write all datasets into an unpublished directory.
+        for name, frame in datasets.items():
+            to_parquet(
+                frame,
+                snapshot_dir / f"{name}.parquet",
+            )
+
+            print(f"Saved {name}: {len(frame):,} rows")
+
+        # Save metadata alongside the corresponding datasets.
+        (snapshot_dir / "metadata.json").write_text(
+            json.dumps(metadata, indent=2)
+        )
+
+        # Publish the complete snapshot with one atomic replacement.
+        temporary.write_text(
+            json.dumps({"snapshot": snapshot_name})
+        )
+
+        temporary.replace(pointer)
+
+    except Exception:
+        # Preserve the previous published snapshot on failure.
+        shutil.rmtree(snapshot_dir, ignore_errors=True)
+        temporary.unlink(missing_ok=True)
+        raise
+
+    return snapshot_dir
+
 def monitor_update_due(now=None):
     """Check whether a scheduled weekday acquisition is due."""
 
@@ -489,8 +556,13 @@ def monitor_update_due(now=None):
         "coverage.parquet",
     ]
 
+    try:
+        snapshot_dir = current_snapshot_dir()
+    except (ValueError, KeyError, OSError, TypeError):
+        return True
+
     if any(
-        not (MONITOR_DIR / name).exists()
+        not (snapshot_dir / name).exists()
         for name in required_files
     ):
         return True
@@ -500,7 +572,7 @@ def monitor_update_due(now=None):
 
     try:
         metadata = json.loads(
-            (MONITOR_DIR / "metadata.json").read_text()
+            (snapshot_dir / "metadata.json").read_text()
         )
 
         last_update = pd.Timestamp(
@@ -566,16 +638,6 @@ def main():
         "coverage": coverage,
     }
 
-    for name, frame in datasets.items():
-
-        path = MONITOR_DIR / f"{name}.parquet"
-        temporary = MONITOR_DIR / f"{name}.tmp.parquet"
-
-        to_parquet(frame, temporary)
-        temporary.replace(path)
-
-        print(f"Saved {name}: {len(frame):,} rows")
-
     metadata = {
         "source": "WRDS Datastream",
         "updated_utc": datetime.now(timezone.utc).isoformat(),
@@ -585,11 +647,9 @@ def main():
         "latest_signal_month": str(signals.month.max()),
     }
 
-    metadata_path = MONITOR_DIR / "metadata.json"
-    temporary = MONITOR_DIR / "metadata.tmp.json"
+    snapshot_dir = publish_snapshot(datasets, metadata)
 
-    temporary.write_text(json.dumps(metadata, indent=2))
-    temporary.replace(metadata_path)
+    print(f"Published snapshot: {snapshot_dir.name}")
 
     print("\nData coverage:")
     print(coverage.to_string(index=False))

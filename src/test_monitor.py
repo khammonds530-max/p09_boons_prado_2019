@@ -378,3 +378,191 @@ def test_weekly_comparison_missing_previous_week():
     assert previous.empty
     assert not current.empty
     assert comparison.empty
+
+def test_latest_curve_excludes_expired_contracts(monkeypatch):
+    """Latest curves must exclude post-expiry settlement observations."""
+
+    monkeypatch.setattr(monitor, "MONITOR_TICKERS", ["CT"])
+
+    selected = pd.DataFrame({
+        "series_id": ["CT"],
+        "commodity": ["Cotton"],
+    })
+
+    clean = pd.DataFrame({
+        "futcode": [1, 2, 3, 4],
+        "date_": pd.to_datetime([
+            "2026-11-30",
+            "2026-12-01",
+            "2026-12-01",
+            "2026-12-02",
+        ]),
+        "lasttrddate": pd.to_datetime([
+            "2027-03-31",
+            "2027-05-31",
+            "2026-12-01",
+            "2026-11-30",
+        ]),
+        "settlement": [100.0, 105.0, 110.0, 95.0],
+    })
+
+    monkeypatch.setattr(
+        monitor,
+        "clean_commodity",
+        lambda raws, rows: (clean.copy(), []),
+    )
+
+    panel = pd.DataFrame({
+        "month": [pd.Period("2026-11", freq="M")],
+    })
+
+    monkeypatch.setattr(
+        monitor,
+        "panel_and_returns",
+        lambda *args: (panel.copy(), pd.DataFrame()),
+    )
+
+    monkeypatch.setattr(
+        monitor,
+        "signals_from_returns",
+        lambda returns: pd.DataFrame(),
+    )
+
+    _, _, _, curves, coverage = monitor.build_monitor_dataset(
+        {},
+        selected,
+        pd.Period("2026-12", freq="M"),
+    )
+
+    assert set(curves["futcode"]) == {2, 3}
+    assert curves["date_"].max() == pd.Timestamp("2026-12-01")
+    assert coverage.iloc[0]["latest_date"] == "2026-12-01"
+    assert coverage.iloc[0]["n_contracts"] == 2
+
+@pytest.fixture
+def snapshot_datasets(tmp_path, monkeypatch):
+    """Create synthetic datasets for snapshot publication tests."""
+
+    monkeypatch.setattr(monitor, "MONITOR_DIR", tmp_path)
+
+    return {
+        name: pd.DataFrame({"value": [1.0]})
+        for name in [
+            "panel",
+            "returns",
+            "signals",
+            "latest_curves",
+            "daily_curves",
+            "coverage",
+        ]
+    }
+
+
+def test_publish_complete_snapshot(snapshot_datasets):
+    """Publish all datasets and their corresponding metadata."""
+
+    metadata = {
+        "updated_utc": "2026-12-06T18:00:00+00:00"
+    }
+
+    snapshot = monitor.publish_snapshot(
+        snapshot_datasets, metadata
+    )
+
+    assert monitor.current_snapshot_dir() == snapshot
+
+    for name, expected in snapshot_datasets.items():
+        actual = pd.read_parquet(
+            snapshot / f"{name}.parquet"
+        )
+        pd.testing.assert_frame_equal(actual, expected)
+
+    assert json.loads(
+        (snapshot / "metadata.json").read_text()
+    ) == metadata
+
+
+def test_failed_snapshot_preserves_previous(
+    snapshot_datasets, monkeypatch
+):
+    """A failed refresh must not replace the previous snapshot."""
+
+    old_metadata = {
+        "updated_utc": "2026-12-05T18:00:00+00:00"
+    }
+
+    previous = monitor.publish_snapshot(
+        snapshot_datasets, old_metadata
+    )
+
+    original_write = monitor.to_parquet
+
+    def failing_write(frame, path):
+        if path.name == "signals.parquet":
+            raise OSError("Simulated write failure")
+
+        original_write(frame, path)
+
+    monkeypatch.setattr(
+        monitor, "to_parquet", failing_write
+    )
+
+    new_datasets = {
+        name: pd.DataFrame({"value": [2.0]})
+        for name in snapshot_datasets
+    }
+
+    new_metadata = {
+        "updated_utc": "2026-12-06T18:00:00+00:00"
+    }
+
+    with pytest.raises(OSError, match="Simulated write failure"):
+        monitor.publish_snapshot(
+            new_datasets, new_metadata
+        )
+
+    assert monitor.current_snapshot_dir() == previous
+
+    # All previous datasets must remain unchanged.
+    for name, expected in snapshot_datasets.items():
+        actual = pd.read_parquet(
+            previous / f"{name}.parquet"
+        )
+        pd.testing.assert_frame_equal(actual, expected)
+
+    # The previous successful timestamp must remain unchanged.
+    assert json.loads(
+        (previous / "metadata.json").read_text()
+    ) == old_metadata
+
+    # The failed snapshot must be removed.
+    assert list(previous.parent.iterdir()) == [previous]
+
+
+def test_successful_snapshot_replaces_pointer(snapshot_datasets):
+    """Publish new data without modifying the previous snapshot."""
+
+    previous = monitor.publish_snapshot(
+        snapshot_datasets,
+        {"updated_utc": "2026-12-05T18:00:00+00:00"},
+    )
+
+    new_datasets = {
+        name: pd.DataFrame({"value": [2.0]})
+        for name in snapshot_datasets
+    }
+
+    current = monitor.publish_snapshot(
+        new_datasets,
+        {"updated_utc": "2026-12-06T18:00:00+00:00"},
+    )
+
+    assert current != previous
+    assert monitor.current_snapshot_dir() == current
+
+    for name in snapshot_datasets:
+        old = pd.read_parquet(previous / f"{name}.parquet")
+        new = pd.read_parquet(current / f"{name}.parquet")
+
+        assert old["value"].iloc[0] == 1.0
+        assert new["value"].iloc[0] == 2.0

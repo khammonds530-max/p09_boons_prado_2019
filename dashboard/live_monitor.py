@@ -11,7 +11,7 @@ import plotly.express as px
 import streamlit as st
 
 from update_monitor import (
-    MONITOR_DIR,
+    current_snapshot_dir,
     monitor_update_due,
     weekly_curve_comparison,
 )
@@ -102,31 +102,33 @@ def render_live_monitor():
                     "Please try again later."
                 )
 
-    # Read fresh files on every fragment refresh
+    # Read all files from the same published snapshot.
     try:
+        snapshot_dir = current_snapshot_dir()
+
         metadata = json.loads(
-            (MONITOR_DIR / "metadata.json").read_text()
+            (snapshot_dir / "metadata.json").read_text()
         )
 
         signals = pd.read_parquet(
-            MONITOR_DIR / "signals.parquet"
+            snapshot_dir / "signals.parquet"
         )
 
         curves = pd.read_parquet(
-            MONITOR_DIR / "latest_curves.parquet"
+            snapshot_dir / "latest_curves.parquet"
         )
 
         coverage = pd.read_parquet(
-            MONITOR_DIR / "coverage.parquet"
+            snapshot_dir / "coverage.parquet"
         )
 
         daily_curves = pd.read_parquet(
-            MONITOR_DIR / "daily_curves.parquet"
+            snapshot_dir / "daily_curves.parquet"
         )
 
-    except FileNotFoundError:
+    except (OSError, ValueError, KeyError, TypeError):
         st.info(
-            "Monitor data not found. Click Refresh market data "
+            "Monitor data unavailable. Click Refresh market data "
             "or run python src/update_monitor.py."
         )
         return
