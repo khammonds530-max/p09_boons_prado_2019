@@ -20,17 +20,19 @@ import replication_tolerance as rt
 
 # Every known difference concerns basis as a predictor of spreading returns (and
 # the momentum coefficient beside it). Basis-momentum itself is within tolerance.
-BASIS_GAP = ("basis predicts spreading returns more strongly in Datastream than in the "
-             "paper's CRB data: outside the band and significant here, not in the paper "
-             "(see the methodology pages); not explained by the energy roll rule or the "
-             "sample period")
+BASIS_GAP = ("known difference: basis predicts spreading returns more strongly in "
+             "Datastream than in the paper's CRB data (significant here, not in the paper); "
+             "it comes from five seasonal markets (doit basis_diagnostic), and Szymanowska "
+             "et al. (2014) find the same; basis-momentum itself matches")
 KNOWN_DIFFERENCES = {
     ("1", "Spreading: Basis High4-Low4"): BASIS_GAP,
     ("2", "spreading, (7), basis"): BASIS_GAP,
-    ("2", "nearby, (7), basis"): "basis is not subsumed by basis-momentum in our sample: "
-                                 "12.3 (t 2.8) vs the paper's 3.6 (t 1.0), same sign",
-    ("2", "spreading, (7), momentum"): "within the 2-SE band but not significant here "
-                                       "(t -0.6), unlike the paper's (t -2.45)",
+    ("2", "nearby, (7), basis"): "known difference: basis is not subsumed by basis-momentum "
+                                 "in our sample: 12.2 (t 2.8) vs the paper's 3.6 (t 1.0), "
+                                 "same sign",
+    ("2", "spreading, (7), momentum"): "known difference: within the 2-SE band but not "
+                                       "significant here (t -0.6), unlike the paper's "
+                                       "(t -2.45)",
 }
 
 
