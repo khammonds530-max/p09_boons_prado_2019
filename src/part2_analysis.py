@@ -97,7 +97,7 @@ def signals_and_outcomes(returns, panel):
     return combined
 
 
-def portfolio_series(returns, panel, common=False):
+def portfolio_series(returns, panel, common=True):
     """Construct monthly characteristic-sorted portfolios."""
 
     combined = signals_and_outcomes(returns, panel)
@@ -227,109 +227,178 @@ def format_table1(stats):
 
     return table
 
-def plot_figure1(monthly, start, end, filename):
-    """Plot cumulative nearby and spreading strategy returns."""
+def format_table1_paper(stats):
+    """Format Table 1 using the original paper's layout."""
 
-    sample = select_period(monthly, start, end)
+    columns = [
+        ("bm12", "High4"),
+        ("bm12", "Mid"),
+        ("bm12", "Low4"),
+        ("bm12", "High4-Low4"),
+        ("basis", "High4-Low4"),
+        ("momentum", "High4-Low4"),
+    ]
 
-    sample = sample[
-        sample["portfolio"] == "High4-Low4"
-    ].copy()
+    labels = pd.MultiIndex.from_tuples([
+        (SIGNAL_LABELS[signal], portfolio)
+        for signal, portfolio in columns
+    ])
 
-    fig, axes = plt.subplots(
-        2, 1,
-        figsize=(10, 9),
-        sharex=True,
+    rows = []
+    index = []
+
+    for metric in ["nearby", "spreading"]:
+
+        panel_name = (
+            "Panel A: Nearby returns"
+            if metric == "nearby"
+            else "Panel B: Spreading returns"
+        )
+
+        for period in PERIODS:
+
+            sample = stats.loc[
+                (stats["period"] == period)
+                & (stats["metric"] == metric)
+            ]
+
+            if sample.empty:
+                continue
+
+            lookup = sample.set_index(
+                ["signal", "portfolio"]
+            ).reindex(columns)
+
+            for stat, label in [
+                ("avg_ret", "Avg. ret."),
+                ("t_stat", "(t)"),
+                ("sharpe", "Sharpe"),
+            ]:
+
+                values = lookup[stat].tolist()
+
+                formatted = [
+                    (
+                        f"({v:.2f})"
+                        if stat == "t_stat"
+                        else f"{v:.2f}"
+                    )
+                    if pd.notna(v) else "--"
+                    for v in values
+                ]
+
+                rows.append(formatted)
+                index.append(
+                    (panel_name, period, label)
+                )
+
+    return pd.DataFrame(
+        rows,
+        index=pd.MultiIndex.from_tuples(
+            index,
+            names=["Panel", "Sample", "Statistic"],
+        ),
+        columns=labels,
     )
 
-    for ax, metric in zip(
-        axes, ["nearby", "spreading"]
+
+def cumulative_log_returns(monthly, metric, start, end=None):
+    """Return observed-month cumulative log returns and missing calendar months.
+
+    All three strategies use the same valid months. Missing observations stay
+    missing and break the plotted lines. After a gap the cumulative sum resumes
+    over observed months only; it is not an uninterrupted wealth history.
+    """
+    sample = select_period(monthly, start, end)
+    subset = sample.loc[
+        (sample["portfolio"] == "High4-Low4")
+        & (sample["metric"] == metric)
+    ]
+    wide = subset.pivot(
+        index="holding_month", columns="signal", values="value"
+    ).reindex(columns=SIGNALS).sort_index()
+    wide.index = pd.PeriodIndex(wide.index, freq="M")
+    wide = wide.where(np.isfinite(wide))
+
+    # Without an explicit end, stop at the last observed return, not the
+    # final formation month whose next-month return is not yet available.
+    if end is None:
+        observed = wide.dropna(how="all")
+        if observed.empty:
+            return wide.iloc[:0], pd.PeriodIndex([], freq="M")
+        end = observed.index.max()
+
+    calendar = pd.period_range(start=start, end=end, freq="M")
+    wide = wide.reindex(calendar)
+    missing = wide.isna().any(axis=1)
+    wide.loc[missing, :] = np.nan
+    missing_months = wide.index[missing]
+
+    # Reverse basis ONLY for this figure, never for the exported factors.
+    wide["basis"] = -wide["basis"]
+    if (wide <= -1).any().any():
+        raise ValueError("Log returns undefined for returns <= -100%.")
+
+    cumulative = np.log1p(wide).cumsum(skipna=True)
+    return cumulative, missing_months
+
+
+def plot_figure1(monthly, start, end, filename):
+    """Plot cumulative log returns from zero, with calendar gaps visible."""
+    fig, axes = plt.subplots(2, 1, figsize=(10, 9), sharex=True)
+    last_observed = []
+
+    for ax, metric, panel_label in zip(
+        axes, ["nearby", "spreading"], ["A", "B"]
     ):
-
-        subset = sample[sample["metric"] == metric]
-
-        wide = subset.pivot(
-            index="holding_month",
-            columns="signal",
-            values="value",
-        ).reindex(columns=SIGNALS).sort_index()
-
-        # Compare strategies over the same available months
-        valid = wide.dropna()
-
-        if valid.empty:
-            ax.set_title(f"No valid {metric} returns")
-            continue
-
-        calendar = pd.period_range(
-            valid.index.min(), valid.index.max(), freq="M"
+        cumulative, missing_months = cumulative_log_returns(
+            monthly, metric, start, end
         )
-
-        missing = len(calendar) - len(valid)
-
-        if missing:
-            print(
-                f"Warning: {metric} figure excludes "
-                f"{missing} missing common months."
-            )
-
-        # Reverse basis only for Figure 1
-        valid = valid.copy()
-        valid["basis"] = -valid["basis"]
-
-        if (valid <= -1).any().any():
-            raise ValueError(
-                "Nonpositive wealth: log plot is undefined."
-            )
-
-        wealth = (1 + valid).cumprod()
-
-        wealth.index = pd.PeriodIndex(
-            wealth.index, freq="M"
-        ).to_timestamp(how="end")
-
-        initial_date = (
-            pd.Period(valid.index[0], freq="M") - 1
-        ).to_timestamp(how="end")
-
-        initial = pd.DataFrame(
-            1.0,
-            index=[initial_date],
-            columns=SIGNALS,
-        )
-
-        wealth = pd.concat([initial, wealth])
-
-        for signal in SIGNALS:
-
-            ax.plot(    
-                wealth.index,
-                wealth[signal],
-                label=(
-                    "Basis (reversed)"
-                    if signal == "basis"
-                    else SIGNAL_LABELS[signal]
-                ),
-            )
-
-        ax.set_title(
-            f"Cumulative {metric} returns"
-            + (f" ({missing} months omitted)" if missing else "")
-        )
-
-        ax.set_yscale("log")
-        ax.set_ylabel("Value of $1 invested")
-        ax.axhline(1, linestyle="--", linewidth=0.7)
-        ax.legend()
+        ax.set_title(f"Panel {panel_label}: {metric.capitalize()} returns")
+        ax.set_ylabel("Cumulative log return")
+        ax.axhline(0, color="gray", linestyle="--", linewidth=0.7)
         ax.grid(alpha=0.2)
 
+        if cumulative.dropna(how="all").empty:
+            ax.text(0.5, 0.5, "No common valid returns",
+                    transform=ax.transAxes, ha="center")
+            continue
+
+        last_observed.append(cumulative.dropna(how="all").index.max())
+        cumulative.index = cumulative.index.to_timestamp(how="end")
+        initial_date = (pd.Period(start, freq="M") - 1).to_timestamp(how="end")
+        initial = pd.DataFrame(0.0, index=[initial_date], columns=SIGNALS)
+        cumulative = pd.concat([initial, cumulative])
+
+        for signal in SIGNALS:
+            ax.plot(
+                cumulative.index, cumulative[signal],
+                label=("Basis (reversed)" if signal == "basis"
+                       else SIGNAL_LABELS[signal]),
+            )
+        ax.legend(loc="best")
+
+        if len(missing_months):
+            print(f"Missing {metric} common months: "
+                  f"{missing_months.astype(str).tolist()}")
+            ax.text(
+                0.02, 0.02,
+                f"{len(missing_months)} missing common month(s); gaps shown.\n"
+                "Cumulative sums use observed months only.",
+                transform=ax.transAxes, va="bottom", fontsize=9,
+                bbox={"facecolor": "white", "alpha": 0.85, "edgecolor": "none"},
+            )
+
+    end_year = (pd.Period(end, freq="M").year if end is not None else
+                max(last_observed).year if last_observed else pd.Period(start, freq="M").year)
+    start_year = pd.Period(start, freq="M").year
+    fig.suptitle(f"Cumulative returns on commodity strategies, {start_year}–{end_year}")
     axes[-1].set_xlabel("Date")
-
-    fig.tight_layout()
+    fig.tight_layout(rect=[0, 0, 1, 0.96])
     fig.savefig(filename, dpi=200, bbox_inches="tight")
-
     plt.close(fig)
-    
+
+
 def export_factors(monthly):
     """Export monthly High4-minus-Low4 factor returns."""
 
@@ -405,6 +474,19 @@ def main():
         index=False,
     )
 
+    paper_table = format_table1_paper(stats)
+
+    paper_table.to_html(
+        OUTPUT_DIR / "table1_paper.html"
+    )
+
+    paper_table.to_latex(
+        OUTPUT_DIR / "table1.tex",
+        multicolumn=True,
+        multirow=True,
+        escape=True,
+    )
+
     plot_figure1(
         monthly,
         start="1986-01",
@@ -437,7 +519,6 @@ def main():
     )
 
     print(f"\nResults saved to {OUTPUT_DIR}")
-
 
 if __name__ == "__main__":
     main()
