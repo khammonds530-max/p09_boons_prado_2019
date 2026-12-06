@@ -34,6 +34,7 @@ Outputs (git-ignored): ``settlements.parquet``, ``definitions.parquet`` and
 
 import json
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 
@@ -220,12 +221,34 @@ def client_from_env():
     return db.Historical(key=key)
 
 
+def with_retries(call, *args, attempts=3, **kwargs):
+    """Run a Databento request, retrying dropped connections and server errors.
+
+    Client errors (a bad query, a missing key) are raised at once; transient
+    failures are retried with a growing pause.
+    """
+    import databento as db
+    import requests
+
+    transient = (requests.exceptions.ConnectionError, requests.exceptions.ChunkedEncodingError,
+                 requests.exceptions.Timeout, db.BentoServerError)
+    for attempt in range(1, attempts + 1):
+        try:
+            return call(*args, **kwargs)
+        except transient as error:
+            if attempt == attempts:
+                raise
+            print(f"Databento: retrying after {type(error).__name__} ({attempt}/{attempts})",
+                  flush=True)
+            time.sleep(5 * attempt)
+
+
 def priced_range(client, **query):
     """``get_range`` after checking the query's cost (the course rule)."""
-    cost = client.metadata.get_cost(**query)
+    cost = with_retries(client.metadata.get_cost, **query)
     if cost > MAX_COST_USD:
         raise RuntimeError(f"Databento query would cost ${cost:.4f} (limit ${MAX_COST_USD}): {query}")
-    return client.timeseries.get_range(**query).to_df().reset_index()
+    return with_retries(client.timeseries.get_range, **query).to_df().reset_index()
 
 
 def pull(last_month=None, client=None):
@@ -255,14 +278,14 @@ def pull(last_month=None, client=None):
         print(f"Databento: all month-ends {FIRST_MONTH} to {last_month} cached.", flush=True)
         return
     client = client or client_from_env()
-    available = pd.Timestamp(client.metadata.get_dataset_range(dataset=DATASET)["end"])
+    available = pd.Timestamp(with_retries(client.metadata.get_dataset_range, dataset=DATASET)["end"])
     roots = databento_roots(load_series_map())
     start = month_window(FIRST_MONTH)[0]
     instruments = pd.DataFrame([
         row
         for root in roots.root.unique()
-        for row in outright_rows(root, client.symbology.resolve(
-            dataset=DATASET, symbols=[f"{root}.FUT"], stype_in="parent",
+        for row in outright_rows(root, with_retries(
+            client.symbology.resolve, dataset=DATASET, symbols=[f"{root}.FUT"], stype_in="parent",
             stype_out="instrument_id", start_date=start.date().isoformat(),
             end_date=available.date().isoformat())["result"])
     ])

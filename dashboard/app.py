@@ -150,7 +150,7 @@ signals = signals[
 st.sidebar.divider()
 
 st.sidebar.markdown(
-    f"**Data:** WRDS Datastream, through {END_DATE:%B %Y}"
+    f"**Data:** WRDS Datastream and Databento, through {END_DATE:%B %Y}"
 )
 
 st.sidebar.caption(

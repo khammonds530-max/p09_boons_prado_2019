@@ -227,13 +227,14 @@ user of the signal would have seen.
 ### Refreshing
 
 `END_DATE` is a committed constant in `src/settings.py`, as the course requires.
-`python src/refresh_monitor.py` asks WRDS for each commodity's latest settlement,
-moves `END_DATE` to the newest month complete for **all** commodities, runs `doit`,
+`python src/refresh_monitor.py` asks WRDS (ICE softs) and Databento (CME
+commodities) how far each source goes, moves `END_DATE` to the newest month
+complete for **all** commodities, runs `doit`,
 and prints the new findings; commit the one-line change it makes. It changes
-nothing if WRDS has no new complete month. `--check` only reports, and `--month
-YYYY-MM` sets the month by hand. The current WRDS snapshot ends in early April 2026
-for the CME contracts, so the latest complete month is March 2026; Databento (CME,
-from June 2010) is the route to fresher data.
+nothing if there is no new complete month. `--check` only reports, and `--month
+YYYY-MM` sets the month by hand. The CME commodities are dated from Databento
+(current to the latest session) and the ICE softs from WRDS, so the monitor runs
+through November 2026; a refresh next month downloads only the new month-end.
 
 ### Limitations
 

@@ -178,6 +178,39 @@ Outputs: `_output/validation/databento_validation.csv` (one row per commodity),
 `databento_exceptions.csv` (every comparison outside tolerance),
 `databento_validation.png` and the generated `results.md`.
 
+**Findings.** All 17 commodities pass every tolerance. Month-end settlements of
+the same contract on the same date are identical in the two sources for almost
+every observation, and the first-nearby returns built by the same panel code
+coincide month by month (correlation 1.00; the 45-degree scatter in
+`databento_validation.png`). Both sources report the exchange's settlement, so
+this confirms that Datastream's composite series, the cleaning rules and the
+contract selection reproduce exchange data. The few exceptions, all listed in
+`databento_exceptions.csv`, are of two kinds. Price differences on the same
+contract: Datastream's 31 August 2011 gold and silver settlements differ from
+the exchange's by 0.15% and 0.75% (Datastream's 1830.2999 is not on the
+exchange's price grid), and two copper contracts two years from delivery differ
+by 1–2% in 2011. A different first-nearby contract: in soybean oil (May–June
+2019) and gold (April 2023) Datastream lacks a contract that Databento has, so
+the panel selects a later one. None of these moves a commodity outside
+tolerance.
+
+The first run flagged rough rice: every Databento price was exactly 1/100 of
+Datastream's, because Databento quotes rice in dollars per hundredweight and
+Datastream in cents. Its returns matched exactly. The combining step therefore
+converts Databento to Datastream's units with a power-of-ten factor inferred
+from the overlap (and refuses any ratio that is not a power of ten); without it,
+the switch to Databento would have produced a spurious 99% fall in rice. The
+tolerances were not changed: the price check is applied in common units, and
+`unit_factor` is reported per commodity.
+
+Two Databento quirks are handled in the pull and cleaning and are covered by
+tests: CME reuses a few instrument ids for a different contract years later
+(12 of about 2,800 ids), and re-issues the id of a few contracts during their
+life. Settlements are therefore matched to contracts by id and expiry, and a
+contract is identified by its delivery month. About 30 settlements dated just
+after a contract's expiry (mostly feeder cattle's cash settlement) are not
+tradable month-end prices and are left out.
+
 ## Differences from the paper's data
 
 - Source: Datastream, not the CRB.
