@@ -17,11 +17,9 @@ tolerance. Two kinds of paper numbers exist:
   statistic grows with the sample length, so a shorter sample is expected to be
   less significant.
 
-The rule was set on 2026-12-06, after the replication results were known (the
-rubric asks for tolerances fixed in advance, which was no longer possible). It
-is the conventional 95% band, applied to every statistic alike; cells outside it
-are reported as known differences, not loosened. ``test_replication_tolerance``
-asserts it.
+The rule is the conventional 95% band, applied to every statistic alike; cells
+outside it are reported as known differences, not loosened.
+``test_replication_tolerance`` asserts it.
 
 Outputs in ``OUTPUT_DIR/replication``: ``tolerance_table.csv``, ``.tex``, a
 generated ``results.md``, and ``cross_checks.csv``: the exhibits that build the

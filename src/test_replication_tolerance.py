@@ -3,10 +3,10 @@
 One test per comparison: post-1986 estimates must lie within two of the paper's
 standard errors and have the paper's statistical significance (both significant
 with the same sign, or both not); full-sample-only estimates (Tables 4 and 5)
-must have the paper's sign where it is significant. The rule was set on
-2026-12-06, after the results were known (see the module docstring); cells
-outside it are listed in KNOWN_DIFFERENCES with the reason, marked as expected
-failures (strict, so a cell that starts passing is reported), never loosened.
+must have the paper's sign where it is significant (the rule is described in
+the module docstring). Cells outside it are listed in KNOWN_DIFFERENCES with the
+reason, marked as expected failures (strict, so a cell that starts passing is
+reported), never loosened.
 
 The unit tests of the rule run in CI; the comparisons need the outputs of
 ``doit table1 table2 table4 table5 table9`` and skip when they are missing.

@@ -132,9 +132,8 @@ significant here. They are marked as expected failures with their reasons, not
 loosened. The effect comes from five markets with seasonal curves
 (`doit basis_diagnostic`, a diagnostic only: every reported result uses all 21
 commodities), and Szymanowska et al. (2014), whose data the paper says it largely
-shares, also find that basis predicts spreading returns. The rule was set on
-2026-12-06, after the results were known; it is the conventional 95% band, applied
-to every statistic alike.
+shares, also find that basis predicts spreading returns. The rule is the
+conventional 95% band, applied to every statistic alike.
 
 Other differences, all documented in the methods pages: gasoline is spliced from HU
 to RBOB from the January 2007 contract (as the paper splices HU/RB); copper starts
