@@ -44,6 +44,7 @@ DOIT_CONFIG = {
         "extension",
         "report_tables",
         "compile_latex_docs",
+        "build_chartbook_site",
     ],
 }
 
@@ -495,6 +496,7 @@ def task_run_notebooks():
             ],
             "targets": [
                 OUTPUT_DIR / f"{notebook_name}.html",
+                OUTPUT_DIR / notebook_path.name,
                 *notebook_tasks[notebook]["targets"],
             ],
             "clean": True,
@@ -588,31 +590,115 @@ sphinx_targets = [
     "./docs/index.html",
 ]
 
+def task_chartbook_charts():
+    """Generate all interactive and static ChartBook exhibits."""
 
-def task_build_chartbook_site():
-    """Compile Sphinx Docs"""
-    notebook_scripts = [
-        Path(notebook_tasks[notebook]["path"])
-        for notebook in notebook_tasks
+    chart_names = [
+        "historical_figure1",
+        "data_coverage",
+        "data_validation",
+        "monitor_performance",
+        "trading_costs",
+        "robustness",
+        "drawdown_attribution",
     ]
-    file_dep = [
-        "./README.md",
-        "./chartbook.toml",
-        *notebook_scripts,
+
+    extension_inputs = [
+        "monitor_long_short.csv",
+        "monitor_rolling.csv",
+        "costs_net_returns.csv",
+        "robustness_exclusions.csv",
+        "case_study_contributions.csv",
+        "case_study_drawdown.csv",
     ]
 
     return {
         "actions": [
-            "chartbook docs build -f",
-        ],  # Use docs as build destination
-        "targets": sphinx_targets,
-        "file_dep": file_dep,
+            "python ./src/build_chartbook_charts.py",
+        ],
         "task_dep": [
-            "run_notebooks",
+            "futures_overview",
+            "futures_validation",
+            "table1",
+            "figure1",
+            "update",
+            "extension",
+        ],
+        "file_dep": [
+            *code_deps(
+                "build_chartbook_charts",
+                "run_update",
+                "analysis_config",
+            ),
+            OUTPUT_DIR / "table1"
+            / "monthly_portfolio_returns.csv",
+            OUTPUT_DIR / "figure1"
+            / "figure1_all_historical.png",
+            OUTPUT_DIR / "futures_data_coverage.png",
+            OUTPUT_DIR / "validation"
+            / "databento_validation.png",
+            *[
+                OUTPUT_DIR / "extension" / name
+                for name in extension_inputs
+            ],
+        ],
+        "targets": [
+            OUTPUT_DIR / "update"
+            / "update_interactive.html",
+            *[
+                OUTPUT_DIR / "chartbook" / f"{name}.html"
+                for name in chart_names
+            ],
         ],
         "clean": True,
     }
+    
+def task_build_chartbook_site():
+    """Build the ChartBook website from pipeline outputs."""
 
+    import tomllib
+
+    with open("chartbook.toml", "rb") as f:
+        manifest = tomllib.load(f)
+
+    registered_files = [
+        Path(entry["path"])
+        for section in ["charts", "dataframes", "notebooks"]
+        for entry in manifest.get(section, {}).values()
+        if "path" in entry
+    ]
+
+    methodology_files = list(
+        Path("docs_src").rglob("*.md")
+    )
+
+    return {
+        "actions": [
+            "chartbook docs build -f",
+        ],
+        "targets": [
+            Path("docs/index.html"),
+            Path("docs/cb/charts.html"),
+        ],
+        "file_dep": [
+            Path("README.md"),
+            Path("chartbook.toml"),
+            *methodology_files,
+            *registered_files,
+        ],
+        "task_dep": [
+            "run_notebooks",
+            "chartbook_charts",
+            "table1",
+            "table2",
+            "table4",
+            "table5",
+            "table9",
+            "extension",
+            "update",
+        ],
+        "clean": True,
+    }
 
 def task_run_pytest():
     """Run pytest and save results to OUTPUT_DIR"""
