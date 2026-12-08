@@ -218,8 +218,8 @@ examines this difference in greater detail.
 The authors use CRB/FII data, whereas our historical replication uses
 Datastream. Differences in contract coverage, seasonal markets, and
 the eligible investment universe can therefore affect the replicated
-estimates. Numerical tolerances and portfolio construction rules are
-not adjusted to force agreement with the paper.
+estimates. The comparison applies consistent numerical tolerances, and
+remaining discrepancies are explicitly documented.
 
 ## Figure 1
 

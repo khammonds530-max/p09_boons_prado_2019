@@ -96,51 +96,32 @@ Details: [data methods](docs_src/site/data_pull_methodology.md).
 
 ## Replication
 
-The sample is holding months 1986-01 to 2014-02, the paper's post-1986 column, with
-the paper's 21 commodities. A contract enters the panel only if both its delivery
-month and its last trading day are after month t+2 (paper, Section 2.1). Missing
-returns are never imputed, and a portfolio-month is missing if any member's return
-is missing.
+The historical replication covers holding months 1986-01 to 2014-02, using the paper's 21 commodities. Table 1's post-1986 comparison uses 1986-02 to 2014-02. Basis-momentum has 337 valid monthly observations in this window, while basis and momentum have 336 because of missing gasoline returns in November 1986.
+
+Contracts are selected using the paper's delivery-month restriction (Section 2.1), requiring both the expiry month and delivery month to be after t+2, and a last trading date on or after the formation date. Missing returns are never imputed, and a portfolio-month is missing if any selected member's return is missing.
 
 | Exhibit | What it shows | Paper | Ours |
 |---|---|---|---|
-| Table 1 | BM High4–Low4, nearby / spreading (% a year, 1986–2014) | 16.77 / 5.17 | 17.65 / 5.46 |
+| Table 1 | BM High4–Low4, nearby / spreading (% a year, post-1986) | 16.77 / 5.17 | 17.65 / 5.46 |
 | Table 2 | λ_BM in model (7), nearby / spreading | 8.22 / 2.75 | 8.74 / 3.02 |
-| Table 4 | farther-maturity BM sorts (bm23, bm34) still predict returns | yes | yes, same sign in all 12 cells |
-| Table 5 | BM High4–Low4 futures return ≈ spot + roll (% a year) | 18.38 ≈ −2.83 + 21.53 | 18.05 ≈ −2.91 + 21.05 |
+| Table 4 | Farther-maturity BM sorts still predict returns | Positive returns | Same return signs in all 12 cells |
+| Table 5 | BM futures returns are driven primarily by roll returns | Positive roll contribution | Same qualitative finding |
 | Table 9 | BM nearby alpha vs Szymanowska et al. / Bakshi–Gao–Rossi (% a year) | 14.10 / 12.46 | 14.72 / 13.83 |
 
-Table 5's paper values are for 1960–2014 (the paper reports no post-1986 column),
-and the small spot × roll cross term is left out of the sum. Figure 1 plots the cumulative
-returns of the Table 1 portfolios.
+Tables 4 and 5 are evaluated qualitatively because the paper reports full-sample results for 1960–2014 rather than post-1986 estimates. Figure 1 plots the cumulative returns of the Table 1 portfolios using common valid months across the three signals.
 
 **Tolerance tests** (`src/test_replication_tolerance.py`):
 
-- *Post-1986 values* (Tables 1, 2 and 9): within two of the paper's standard errors
-  **and** with the paper's statistical significance (|t| ≥ 1.96 in both with the
-  same sign, or below it in both). **18 of 22 pass**, including every
-  basis-momentum estimate and all Table 9 alphas.
-- *Full-sample-only values* (Tables 4 and 5, 1960–2014): the paper's sign wherever
-  it is significant (our sample is 26 years shorter). **24 of 24 pass.**
+- *Post-1986 values* (Tables 1, 2 and 9): within two of the paper's standard errors **and** with the paper's statistical significance (|t| ≥ 1.96 in both with the same sign, or below it in both). **18 of 22 pass**, including every basis-momentum estimate and all Table 9 alphas.
+- *Full-sample-only values* (Tables 4 and 5, 1960–2014): the paper's sign wherever it is significant (our sample is 26 years shorter). **24 of 24 pass.**
 
-The four known differences all concern **basis as a predictor of spreading returns**:
-Table 1's basis spreading return and the Table 2 basis coefficients are significant
-here but not in the paper, and Table 2's spreading momentum is in the band but not
-significant here. They are marked as expected failures with their reasons, not
-loosened. The effect comes from five markets with seasonal curves
-(`doit basis_diagnostic`, a diagnostic only: every reported result uses all 21
-commodities), and Szymanowska et al. (2014), whose data the paper says it largely
-shares, also find that basis predicts spreading returns. The rule is the
-conventional 95% band, applied to every statistic alike.
+The four known discrepancies are Table 1's basis spreading return, Table 2's nearby and spreading basis coefficients in model (7), and Table 2's spreading momentum coefficient in model (7). They are marked as expected failures with documented reasons rather than excluded or accommodated by wider tolerances.
 
-Other differences, all documented in the methods pages: gasoline is spliced from HU
-to RBOB from the January 2007 contract (as the paper splices HU/RB); copper starts
-in July 1988, the earliest on WRDS; and the paper's Table 2 R² values match our
-adjusted R².
+The basis spreading diagnostic (`doit basis_diagnostic`) suggests that five markets with seasonal curves contribute to the discrepancy. This is a diagnostic only: the main replication retains all 21 commodities. Szymanowska et al. (2014), whose data the paper says it largely shares, also find that basis predicts spreading returns. The tolerance rule is applied consistently across the comparable estimates.
 
-Methods, outputs and tests: [Table 1 and Figure 1](docs_src/site/table1_figure1_methodology.md) ·
-[Tables 2 and 9](docs_src/site/table2_table9_methodology.md) ·
-[Tables 4 and 5](docs_src/site/table4_table5_methodology.md).
+Other differences, all documented in the methods pages: gasoline is spliced from HU to RBOB from the January 2007 contract (as the paper splices HU/RB); copper starts in July 1988, the earliest on WRDS; and the paper's Table 2 R² values match our adjusted R².
+
+Methods, outputs and tests: [Table 1 and Figure 1](docs_src/site/table1_figure1_methodology.md) · [Tables 2 and 9](docs_src/site/table2_table9_methodology.md) · [Tables 4 and 5](docs_src/site/table4_table5_methodology.md).
 
 ## Sensitivity to the rolling convention
 
