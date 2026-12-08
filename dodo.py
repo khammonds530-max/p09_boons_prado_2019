@@ -680,6 +680,12 @@ def task_build_chartbook_site():
         Path("docs_src").rglob("*.md")
     )
 
+    branding_files = [
+        Path(manifest["project"][key])
+        for key in ("logo", "favicon")
+        if manifest.get("project", {}).get(key)
+    ]
+
     return {
         "actions": [
             "chartbook docs build -f",
@@ -693,6 +699,7 @@ def task_build_chartbook_site():
             Path("chartbook.toml"),
             *methodology_files,
             *registered_files,
+            *branding_files,
         ],
         "task_dep": [
             "run_notebooks",

@@ -1,10 +1,13 @@
 [project]
-name = "p09_boons_prado_2019"
+id = "p09_boons_prado_2019"
+name = "Basis-Momentum"
 description = "Replication of Boons and Prado (2019) - Basis-Momentum."
 maintainer = "Basis-Momentum Team"
 contributors = ["Basis-Momentum Team"]
 os_compatibility = ["Windows", "Linux", "macOS"]
 requires_chartbook = ">=0.4.0"
+logo = "docs_src/assets/logo.png"
+favicon = "docs_src/assets/favicon.ico"
 
 [scripts]
 build = "doit"
