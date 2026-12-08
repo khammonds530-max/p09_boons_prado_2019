@@ -1,10 +1,16 @@
 """Basis-Momentum Monitor: the project's interactive dashboard.
 
-Three monitor tabs (positions and tracking, trading costs, robustness) read the
-outputs of ``src/run_extension.py`` (``doit extension``); four explorer tabs
-(curves, returns, signals, rankings) read the shared panel, returns and signals
-from ``src/build_futures_dataset.py``. Run ``doit`` first, then
-``streamlit run dashboard/app.py``.
+Three strategy analysis tabs (positions and performance, trading costs,
+and robustness) read the outputs of ``doit extension``.
+
+The Live Market Monitor tracks daily settlements, weekly futures curve
+changes, and monthly signals for four soft commodities using incremental
+WRDS updates through ``doit update_monitor``.
+
+Four historical explorer tabs (curves, returns, signals, and rankings)
+read the shared futures dataset.
+
+Run ``doit`` first, then ``streamlit run dashboard/app.py``.
 """
 
 import sys
@@ -31,6 +37,7 @@ import extension_analysis as ext
 from analysis_config import EXTENSION_DIR, N_EXTREME
 from build_futures_dataset import load
 from data_config import PANEL_FILE, RETURNS_FILE, SIGNALS_FILE
+from live_monitor import render_live_monitor
 from settings import END_DATE
 from table1 import signals_and_outcomes
 
@@ -102,9 +109,11 @@ except FileNotFoundError:
 st.title("Basis-Momentum Monitor")
 
 st.markdown(
-    "What the basis-momentum signal of Boons & Prado (2019) holds now, whether it "
-    "still works, whether it survives trading costs, and how robust it is. The last "
-    "four tabs explore the commodity futures curves, returns and signals behind it."
+    "Explore the basis-momentum strategy of Boons & Prado (2019), "
+    "including portfolio performance, trading costs, and robustness. "
+    "The Live Market Monitor tracks recent soft commodity settlements "
+    "and weekly futures curve changes. The last four tabs explore "
+    "historical commodity futures curves, returns, and signals."
 )
 
 st.caption(
@@ -156,7 +165,8 @@ st.sidebar.markdown(
 
 st.sidebar.caption(
     "Licensed data stay on this machine and are never committed. "
-    "Refresh with `python src/refresh_monitor.py`."
+    "Refresh the Strategy Monitor with `python src/refresh_monitor.py`. "
+    "Refresh the Live Market Monitor with `doit update_monitor`."
 )
 
 # --------------------------------------------------
@@ -191,10 +201,11 @@ st.divider()
 # Dashboard tabs
 # --------------------------------------------------
 
-tab5, tab6, tab7, tab1, tab2, tab3, tab4 = st.tabs([
-    "Monitor",
+tab5, tab6, tab7, tab8, tab1, tab2, tab3, tab4 = st.tabs([
+    "Strategy Monitor",
     "Trading Costs",
     "Robustness",
+    "Live Market Monitor",
     "Futures Curves",
     "Historical Returns",
     "Signal Explorer",
@@ -488,6 +499,13 @@ with tab4:
         hide_index=True,
         width="stretch",
     )
+
+# --------------------------------------------------
+# Tab 8: Live soft commodities monitor
+# --------------------------------------------------
+
+with tab8:
+    render_live_monitor()
 
 # --------------------------------------------------
 # Extension tabs: monitor, trading costs, robustness

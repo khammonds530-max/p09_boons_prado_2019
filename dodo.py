@@ -535,6 +535,14 @@ def task_extension():
     }
 
 
+def task_update_monitor():
+    """Refresh the live soft commodities monitor from WRDS."""
+    return {
+        "actions": ["python src/update_monitor.py"],
+        "uptodate": [False],
+        "verbosity": 2,
+    }
+
 notebook_tasks = {
     "table4_table5_tour.ipynb.py": {
         "path": "./src/table4_table5_tour.ipynb.py",
