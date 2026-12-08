@@ -12,36 +12,88 @@ build = "doit"
 [notebooks]
 
 
-[notebooks.01_example_notebook_interactive]
-name = "Example Notebook Interactive"
-description = "Example notebook for demonstrating how to construct a Chartbook notebook."
-path = "_output/01_example_notebook_interactive.ipynb"
-
-[notebooks.part4_analysis]
-name = "Doris: maturity and spot/roll analysis"
+[notebooks.table4_table5]
+name = "Tables 4 and 5: maturity and spot/roll analysis"
 description = "WRDS replication of course Tables 4 and 5, with sample diagnostics."
-path = "_output/04_part4_analysis.ipynb"
+path = "_output/table4_table5_tour.ipynb"
 
 
 
 
 [dataframes]
 
-[dataframes.part4_table4_statistics]
+[dataframes.table4_statistics]
 name = "Table 4 maturity statistics"
 description = "Annualized mean returns, t statistics, Sharpe ratios, and actual sample counts."
 sources = ["WRDS Datastream tr_ds_fut; authors' table targets supplied with the assignment"]
 providers = ["WRDS / LSEG Datastream"]
-path = "_output/part4/table4_main_statistics.csv"
-docs_path = "docs_src/site/part4_methodology.md"
+path = "_output/table4/table4_main_statistics.csv"
+docs_path = "docs_src/site/table4_table5_methodology.md"
 
-[dataframes.part4_table5_statistics]
+[dataframes.table5_statistics]
 name = "Table 5 spot and roll statistics"
 description = "Commodity-level multiplicative decomposition aggregated into equal-weight portfolios."
-sources = ["WRDS Datastream tr_ds_fut; Kayla's same-contract return pipeline"]
+sources = ["WRDS Datastream tr_ds_fut; the shared same-contract return pipeline"]
 providers = ["WRDS / LSEG Datastream"]
-path = "_output/part4/table5_statistics.csv"
-docs_path = "docs_src/site/part4_methodology.md"
+path = "_output/table5/table5_statistics.csv"
+docs_path = "docs_src/site/table4_table5_methodology.md"
+
+[dataframes.table2_pooled_regressions]
+name = "Table 2 pooled regression statistics"
+description = "Coefficients, month-clustered t statistics, LSDV R2 and sample counts for Equation (5) and the Panel C decompositions."
+sources = ["WRDS Datastream tr_ds_fut; the shared futures panel, returns and signals"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/table2/table2_statistics.csv"
+docs_path = "docs_src/site/table2_table9_methodology.md"
+
+[dataframes.table9_factor_returns]
+name = "Monthly commodity factor returns"
+description = "Basis-momentum, basis, momentum and average commodity factors (High4-minus-Low4 and spreading legs)."
+sources = ["WRDS Datastream tr_ds_fut; the shared High4/Low4 portfolio rules"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/table9/factors_monthly.csv"
+docs_path = "docs_src/site/table2_table9_methodology.md"
+
+[dataframes.table9_spanning_statistics]
+name = "Table 9 spanning regressions"
+description = "Annualized alphas, Newey-West(1) t statistics and betas of the basis-momentum factors on two benchmark models."
+sources = ["WRDS Datastream tr_ds_fut; factors in factors_monthly.csv"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/table9/table9_spanning_statistics.csv"
+docs_path = "docs_src/site/table2_table9_methodology.md"
+
+
+[dataframes.extension_monitor_tracking]
+name = "Basis-Momentum Monitor: positions and tracking"
+description = "BM, basis and momentum portfolio statistics in the paper sample, since the paper's sample, since publication and over the last 36 and 12 months."
+sources = ["WRDS Datastream tr_ds_fut; Table 1 sorts from table1.py"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/extension/monitor_tracking.csv"
+docs_path = "docs_src/site/extension_methodology.md"
+
+[dataframes.extension_costs_net_returns]
+name = "Basis-Momentum Monitor: returns after trading costs"
+description = "BM High4-Low4 net returns for a grid of costs per unit traded, with turnover (including contract rolls) and break-even costs."
+sources = ["WRDS Datastream tr_ds_fut; Table 1 memberships and the shared panel's contract codes"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/extension/costs_net_returns.csv"
+docs_path = "docs_src/site/extension_methodology.md"
+
+[dataframes.extension_robustness_exclusions]
+name = "Basis-Momentum Monitor: robustness to dropping commodities"
+description = "BM High4-Low4 statistics after dropping each commodity, each sector, or the five markets with the lowest total open interest."
+sources = ["WRDS Datastream tr_ds_fut; Table 1 sorts; open interest from the clean per-commodity files"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/extension/robustness_exclusions.csv"
+docs_path = "docs_src/site/extension_methodology.md"
+
+[dataframes.extension_case_study_contributions]
+name = "Basis-Momentum Monitor: who caused the worst drawdown"
+description = "Each commodity's summed contribution to nearby BM High4-Low4 over its worst drawdown since the paper's sample, by long and short leg."
+sources = ["WRDS Datastream tr_ds_fut; Table 1 memberships and next-month nearby returns"]
+providers = ["WRDS / LSEG Datastream"]
+path = "_output/extension/case_study_contributions.csv"
+docs_path = "docs_src/site/extension_methodology.md"
 
 
 [charts]

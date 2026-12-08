@@ -1,0 +1,33 @@
+commodity,ticker,series_id,contrname,exchtickersymb,role,first_delivery,last_delivery,reconcile_with,note
+Corn,C,ZC,CORN,ZC,use,,,,CBOT corn composite (pit + electronic); 1973 to present
+Wheat,W,ZW,WHEAT COMPOSITE FUTURES,ZW,use,,,,CBOT wheat composite; 1974 to present (older contracts have no last trading date)
+Oats,O,ZO,OATS COMP.,ZO,use,,,,CBOT oats composite; 1973 to present
+Rough Rice,RR,RR,RICE (ROUGH),RR,use,,2001-11,,Legacy pit series; prices stop 2015-07-02 when CBOT closed the pits
+Rough Rice,RR,ZR,ROUGH RICE COMP FUTURES,ZR,use,2001-12,,RR,CBOT rough rice composite; prices from 2000-01
+Soybeans,S,ZS,CBT Chicago Board of Trade Soybean Composite Commodity Future,ZS,use,,,,CBOT soybean composite; 1973 to present
+Soybean Meal,SM,ZM,SOYBEAN MEAL,ZM,use,,,,CBOT soybean meal composite; two code families per contract month (one kept)
+Soybean Oil,BO,ZL,SOYABEAN OIL COMP.,ZL,use,,,,CBOT soybean oil composite; 1974 to present
+Crude Oil,CL,CL,CRUDE OIL (LIGHT SWEET),CL,use,,,,NYMEX WTI; 1983 to present
+Gasoline,HU,HU,GASOLINE UNLEADED (NEW YORK),HU,use,,2006-12,,NYMEX unleaded gasoline; delisted after the December 2006 contract
+Gasoline,HU,RB,GASOLINE RBOB,RB,use,2007-01,,,NYMEX RBOB; the paper's HU/RB splice
+Heating Oil,HO,HO,HEATING OIL (NEW YORK),HO,use,,,,NYMEX heating oil (ULSD); 1978 to present
+Feeder Cattle,FC,GF,FEEDER CATTLE COMP.,GF,use,,,,CME feeder cattle composite; 1978 to present
+Live Cattle,LC,LE,LIVE CATTLE COMP.,LE,use,,,,CME live cattle composite; 1979 to present
+Lean Hogs,LH,HE,LEAN HOGS COMP.,HE,use,,,,CME lean hogs composite; 1973 to present (older contracts have no last trading date)
+Cotton,CT,CT,COTTON #2,CT,use,,,,ICE cotton no. 2; 1977 to present
+Lumber,LBS,LBS,LUMBER,LBS,use,,2023-05,,CME random-length lumber; delisted in 2023
+Lumber,LBS,LBR,CME Lumber Commodity Future,LBR,use,2023-06,,,CME lumber (smaller contract) that replaced it; prices from 2022-08
+Gold,GC,GC,GOLD (100 OZ),GC,use,,,,COMEX gold; 1977 to present
+Silver,SI,SI,SILVER (5000 OZ),SI,use,,,,COMEX silver; 1973 to present
+Copper,HG,HG,COPPER (HIGH GRADE),HG,use,,,,COMEX high-grade copper; Datastream starts in 1988-07
+Coffee,KC,KC,COFFEE 'C',KC,use,,,,ICE coffee C; 1977 to present
+Cocoa,CC,CC,COCOA,CC,use,,,,ICE cocoa; 1973 to present
+Orange Juice,OJ,OJ,ORANGE JUICE (FCOJ-A),OJ,use,,,,ICE frozen concentrated orange juice; 1973 to present
+Corn,C,C_PIT,CORN,C,check,,,ZC,Legacy pit series (the previous pull); reconciliation only
+Wheat,W,W_PIT,WHEAT,W,check,,,ZW,Legacy pit series (the previous pull); reconciliation only
+Oats,O,O_PIT,OATS,O,check,,,ZO,Legacy pit series (the previous pull); reconciliation only
+Soybeans,S,S_PIT,SOYBEANS,S,check,,,ZS,Legacy pit series (the previous pull); reconciliation only
+Soybean Meal,SM,SM_PIT,SOYBEAN MEAL,SM,check,,,ZM,Legacy pit series (the previous pull); reconciliation only
+Feeder Cattle,FC,FC_PIT,CATTLE (FEEDER),FC,check,,,GF,Legacy pit series (the previous pull); reconciliation only
+Live Cattle,LC,LC_PIT,CATTLE (LIVE),LC,check,,,LE,Legacy pit series (the previous pull); reconciliation only
+Lean Hogs,LH,LH_PIT,HOGS (LEAN),LH,check,,,HE,Legacy pit series (the previous pull); reconciliation only

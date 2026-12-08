@@ -1,10 +1,25 @@
+"""Futures signals for the basis-momentum replication: the one implementation.
 
-"""Calculate futures characteristics for the basis-momentum replication."""
+Every exhibit uses these functions, so basis, momentum and basis-momentum are
+computed the same way everywhere:
 
-from pathlib import Path
+* ``calculate_basis``: B_t = F2/F1 - 1 from first- and second-nearby prices;
+* ``maturity_signals``: 12-month trailing compounded returns of each nearby
+  contract, giving momentum M_t (first nearby) and basis-momentum between
+  adjacent maturities, bm12 = BM_t, bm23 and bm34 (Table 4);
+* ``calculate_momentum`` and ``calculate_basis_momentum``: M_t and BM_t on the
+  rows where the inputs exist.
+
+Rows are labelled by formation month t. The return stored at t-1 (from t-1 to
+t) becomes known at t, so the window for t holds the returns stored at
+t-12, ..., t-1. Windows are counted in calendar months: a missing month or a
+missing return leaves the signal missing rather than reaching further back.
+"""
+
+import numpy as np
 import pandas as pd
 
-DATA_DIR = Path("_data")
+RANKS = [1, 2, 3, 4]
 
 
 def calculate_basis(df):
@@ -30,167 +45,54 @@ def calculate_basis(df):
     return result
 
 
-def calculate_momentum(df):
-    """Calculate trailing 12-month compounded first-nearby returns."""
+def maturity_signals(returns):
+    """Compound 12 realized calendar months, then difference nearby momentums.
 
-    first = df[df["nearby_rank"] == 1].copy()
-
-    first["month"] = pd.PeriodIndex(first["month"], freq="M")
-    first = first.sort_values(["commodity", "month"])
-
-    # Forward return from month t to month t+1
-    # becomes known at the end of month t+1.
-    first["realized_return"] = (
-        first.groupby("commodity")["monthly_return"].shift(1)
-    )
-
-    # Require 12 consecutive monthly observations
-    first["month_number"] = (
-        first["month"].dt.year * 12 + first["month"].dt.month
-    )
-
-    first["momentum"] = (
-        first.groupby("commodity")["realized_return"]
-        .transform(
-            lambda s: (1 + s).rolling(
-                window=12, min_periods=12
-            ).apply(lambda x: x.prod(), raw=True) - 1
+    One row per commodity and calendar month between its first and last
+    observation, with ``momentum`` and ``bm12``, ``bm23``, ``bm34``.
+    """
+    frames = []
+    for commodity, group in returns.groupby("commodity"):
+        wide = group.assign(month=pd.PeriodIndex(group.month, freq="M")).pivot(
+            index="month", columns="nearby_rank", values="monthly_return"
         )
-    )
+        wide = wide.reindex(
+            index=pd.period_range(wide.index.min(), wide.index.max(), freq="M"),
+            columns=RANKS,
+        )
+        # At formation t, the return stored at t-1 has just become observable.
+        momentum = (1 + wide.shift(1)).rolling(12, min_periods=12).apply(
+            np.prod, raw=True
+        ) - 1
+        out = pd.DataFrame(index=wide.index)
+        out["commodity"] = commodity
+        out["momentum"] = momentum[1]
+        for a, b in [(1, 2), (2, 3), (3, 4)]:
+            out[f"bm{a}{b}"] = momentum[a] - momentum[b]
+        out.index.name = "month"
+        frames.append(out.reset_index())
+    return pd.concat(frames, ignore_index=True)
 
-    first["previous_month_number"] = (
-        first.groupby("commodity")["month_number"].shift(11)
-    )
 
-    first.loc[
-        first["month_number"] - first["previous_month_number"] != 11,
-        "momentum"
-    ] = float("nan")
+def observed_rows(df, ranks):
+    """Commodity-months that have a row for any of the given nearby ranks."""
+    rows = df.loc[df.nearby_rank.isin(ranks), ["commodity", "month"]].drop_duplicates()
+    return rows.assign(month=pd.PeriodIndex(rows.month, freq="M"))
 
-    return first[["commodity", "month", "momentum"]]
+
+def calculate_momentum(df):
+    """M_t: 12 realized first-nearby returns, compounded (first-nearby rows)."""
+    signals = maturity_signals(df)
+    rows = observed_rows(df, [1])
+    out = rows.merge(signals[["commodity", "month", "momentum"]],
+                     on=["commodity", "month"], how="left", validate="one_to_one")
+    return out.sort_values(["commodity", "month"]).reset_index(drop=True)
 
 
 def calculate_basis_momentum(df):
-    """Calculate trailing 12-month first-minus-second nearby returns."""
-
-    selected = df[df["nearby_rank"].isin([1, 2])].copy()
-
-    selected["month"] = pd.PeriodIndex(
-        selected["month"], freq="M"
-    )
-
-    selected = selected.sort_values(
-        ["commodity", "nearby_rank", "month"]
-    )
-
-    # Move forward returns to the month they become known
-    selected["realized_return"] = (
-        selected.groupby(
-            ["commodity", "nearby_rank"]
-        )["monthly_return"].shift(1)
-    )
-
-    selected["month_number"] = (
-        selected["month"].dt.year * 12
-        + selected["month"].dt.month
-    )
-
-    # Calculate trailing compounded returns for each nearby rank
-    selected["trailing_return"] = (
-        selected.groupby(
-            ["commodity", "nearby_rank"]
-        )["realized_return"]
-        .transform(
-            lambda s: (1 + s).rolling(
-                window=12, min_periods=12
-            ).apply(lambda x: x.prod(), raw=True) - 1
-        )
-    )
-
-    # Require 12 consecutive calendar months
-    selected["previous_month_number"] = (
-        selected.groupby(
-            ["commodity", "nearby_rank"]
-        )["month_number"].shift(11)
-    )
-
-    selected.loc[
-        selected["month_number"]
-        - selected["previous_month_number"] != 11,
-        "trailing_return"
-    ] = float("nan")
-
-    # Put first- and second-nearby returns side by side
-    wide = selected.pivot(
-        index=["commodity", "month"],
-        columns="nearby_rank",
-        values="trailing_return",
-    )
-
-    wide["basis_momentum"] = wide[1] - wide[2]
-
-    return wide[["basis_momentum"]].reset_index()
-
-
-if __name__ == "__main__":
-    df = pd.read_parquet(
-        DATA_DIR / "futures_monthly_returns.parquet"
-    )
-
-    basis = calculate_basis(df)
-    momentum = calculate_momentum(df)
-    basis_momentum = calculate_basis_momentum(df)
-
-    # Ensure consistent month types
-    for signals in [basis, momentum, basis_momentum]:
-        signals["month"] = pd.PeriodIndex(
-            signals["month"], freq="M"
-        )
-
-    combined = (
-        basis
-        .merge(
-            momentum,
-            on=["commodity", "month"],
-            validate="one_to_one"
-        )
-        .merge(
-            basis_momentum,
-            on=["commodity", "month"],
-            validate="one_to_one"
-        )
-    )
-
-    assert not combined.duplicated(
-        ["commodity", "month"]
-    ).any()
-
-    print("Total commodity-months:", len(combined))
-
-    print("\nValid observations per signal:")
-    print(
-        combined[
-            ["basis", "momentum", "basis_momentum"]
-        ].notna().sum()
-    )
-
-    complete = combined.dropna(
-        subset=["basis", "momentum", "basis_momentum"]
-    )
-
-    print("\nMonths with all three signals:", len(complete))
-
-    print("\nComplete observations by commodity:")
-    print(
-        complete.groupby("commodity")
-        .size()
-        .to_string()
-    )
-
-    # Save the full dataset, including missing observations
-    combined["month"] = combined["month"].astype(str)
-
-    output = DATA_DIR / "futures_signals.parquet"
-    combined.to_parquet(output, index=False)
-
-    print("\nSaved to:", output)
+    """BM_t: first- minus second-nearby trailing return (rows with either contract)."""
+    signals = maturity_signals(df).rename(columns={"bm12": "basis_momentum"})
+    rows = observed_rows(df, [1, 2])
+    out = rows.merge(signals[["commodity", "month", "basis_momentum"]],
+                     on=["commodity", "month"], how="left", validate="one_to_one")
+    return out.sort_values(["commodity", "month"]).reset_index(drop=True)
