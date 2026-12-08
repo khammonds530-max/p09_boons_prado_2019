@@ -13,9 +13,23 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from data_config import SIGNALS_FILE
+from plot_futures_coverage import SIGNALS
+from validate_databento import (
+    DATASTREAM_CLEAN_DIR,
+    DATABENTO_CLEAN_DIR,
+    clean_path,
+    load_series_map,
+    databento_roots,
+    overlap_window,
+    in_months,
+    return_comparison,
+)
+
 from analysis_config import OUTPUT_DIR, PAPER_WINDOW, PUBLISHED, TABLE1_DIR, UPDATE_DIR
 from extension_analysis import ROLLING_MONTHS
 from run_update import LABELS, COLORS as STRATEGY_COLORS, long_short
+
 
 OUT = OUTPUT_DIR / "chartbook"
 EXT = OUTPUT_DIR / "extension"
@@ -192,23 +206,115 @@ def build_interactive_returns():
     fig.write_html(UPDATE_DIR / "update_interactive.html", include_plotlyjs=True,
                    full_html=True, config={"responsive": True})
 
+def export_coverage_data():
+    """Export the commodity-month observations used in the coverage figure."""
+    df = pd.read_parquet(SIGNALS_FILE)
 
+    df["month"] = pd.to_datetime(df["month"].astype(str))
+    df["complete"] = df[SIGNALS].notna().all(axis=1)
+
+    coverage = df[["commodity", "month", "complete"]].copy()
+
+    coverage.to_csv(
+        OUT / "futures_coverage_data.csv",
+        index=False,
+    )
+
+
+def export_validation_data():
+    """Reconstruct the matched return pairs used in the validation scatterplot."""
+    roots = databento_roots(
+        load_series_map()
+    ).drop_duplicates("ticker")
+
+    all_returns = []
+
+    for item in roots.itertuples(index=False):
+        datastream = pd.read_parquet(
+            clean_path(item.ticker, DATASTREAM_CLEAN_DIR)
+        )
+
+        databento = pd.read_parquet(
+            clean_path(item.ticker, DATABENTO_CLEAN_DIR)
+        )
+
+        first, last = overlap_window(datastream, databento)
+
+        ds = in_months(datastream, first, last)
+        db = in_months(databento, first, last)
+
+        returns = return_comparison(
+            ds,
+            db,
+            item.commodity,
+            item.ticker,
+        )
+
+        returns = returns.loc[
+            returns.month.between(str(first), str(last - 1))
+        ]
+
+        all_returns.append(
+            returns.assign(commodity=item.commodity)
+        )
+
+    combined = pd.concat(all_returns, ignore_index=True)
+
+    # Apply the same filters as the original scatterplot.
+    matched = combined.loc[
+        combined.same_contract
+    ].dropna(subset=["difference"])
+
+    matched.to_csv(
+        OUT / "databento_matched_returns.csv",
+        index=False,
+    )
+    
+    
 def main():
-    """Create all eight gallery exhibits."""
+    """Create all eight gallery exhibits and their plotting data."""
     build_interactive_returns()
+
     OUT.mkdir(parents=True, exist_ok=True)
-    static_figure("figure1/figure1_all_historical.png", "historical_figure1",
-                  "Original Figure 1 replication", "Cumulative nearby and spreading strategy returns in the historical replication sample. Basis is reversed for Figure 1.")
-    static_figure("futures_data_coverage.png", "data_coverage", "Historical signal coverage",
-                  "Monthly availability of the signals required for portfolio formation, by commodity.")
-    static_figure("validation/databento_validation.png", "data_validation", "Datastream and Databento validation",
-                  "Comparison of matched first-nearby contract returns in the overlapping sample. The linked dataframe reports summary diagnostics.")
+
+    export_coverage_data()
+    export_validation_data()
+
+    static_figure(
+        "figure1/figure1_all_historical.png",
+        "historical_figure1",
+        "Original Figure 1 replication",
+        "Cumulative nearby and spreading strategy returns "
+        "in the historical replication sample. "
+        "Basis is reversed for Figure 1.",
+    )
+
+    static_figure(
+        "futures_data_coverage.png",
+        "data_coverage",
+        "Historical signal coverage",
+        "Monthly availability of the signals required "
+        "for portfolio formation, by commodity. "
+        "The linked dataframe contains commodity-month "
+        "signal availability observations.",
+    )
+
+    static_figure(
+        "validation/databento_validation.png",
+        "data_validation",
+        "Datastream and Databento validation",
+        "Comparison of matched first-nearby contract "
+        "returns in the overlapping sample. "
+        "The linked dataframe contains the matched "
+        "return pairs used in the scatterplot.",
+    )
+
     monitor()
     costs()
     robustness()
     drawdown()
-    print(f"Wrote eight ChartBook exhibits to {UPDATE_DIR} and {OUT}")
 
+    print(f"Wrote eight ChartBook exhibits to {UPDATE_DIR} and {OUT}")
 
 if __name__ == "__main__":
     main()

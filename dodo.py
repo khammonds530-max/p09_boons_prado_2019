@@ -611,6 +611,7 @@ def task_chartbook_charts():
         "case_study_contributions.csv",
         "case_study_drawdown.csv",
     ]
+    from data_config import SIGNALS_FILE
 
     return {
         "actions": [
@@ -628,7 +629,7 @@ def task_chartbook_charts():
             *code_deps(
                 "build_chartbook_charts",
                 "run_update",
-                "analysis_config",
+                "analysis_config",               
             ),
             OUTPUT_DIR / "table1"
             / "monthly_portfolio_returns.csv",
@@ -641,6 +642,9 @@ def task_chartbook_charts():
                 OUTPUT_DIR / "extension" / name
                 for name in extension_inputs
             ],
+            SIGNALS_FILE,
+            *datastream_clean_files(),
+            *databento_clean_files(),
         ],
         "targets": [
             OUTPUT_DIR / "update"
@@ -649,6 +653,10 @@ def task_chartbook_charts():
                 OUTPUT_DIR / "chartbook" / f"{name}.html"
                 for name in chart_names
             ],
+            OUTPUT_DIR / "chartbook"
+            / "futures_coverage_data.csv",
+            OUTPUT_DIR / "chartbook"
+            / "databento_matched_returns.csv",
         ],
         "clean": True,
     }
