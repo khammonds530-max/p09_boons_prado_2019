@@ -40,6 +40,7 @@ DOIT_CONFIG = {
         "table9",
         "replication_tolerance",
         "basis_diagnostic",
+        "gsci_comparison",
         "update",
         "extension",
         "report_tables",
@@ -388,6 +389,82 @@ def task_table9():
 # Replication checks, update and extension
 # ---------------------------------------------------------------------------
 
+def task_pull_gsci_daily():
+    """Download historical daily settlements or reuse the verified cache."""
+    from pull_gsci_daily import (
+        MANIFEST_FILE,
+        RAW_DIR,
+        required_series,
+    )
+
+    return {
+        "actions": ["python ./src/pull_gsci_daily.py"],
+        "uptodate": [False],
+        "targets": [
+            MANIFEST_FILE,
+            *[
+                RAW_DIR / f"{sid}.parquet"
+                for sid in required_series()["series_id"]
+            ],
+        ],
+        "clean": [],
+    }
+
+
+def task_gsci_roll():
+    """Calculate monthly returns under the five-day rolling convention."""
+    from data_config import PANEL_FILE, RETURNS_FILE, SERIES_FILE
+    from gsci_roll import GSCI_RETURNS_FILE
+    from pull_gsci_daily import (
+        MANIFEST_FILE,
+        RAW_DIR,
+        required_series,
+    )
+
+    return {
+        "actions": ["python ./src/gsci_roll.py"],
+        "task_dep": ["futures_dataset", "pull_gsci_daily"],
+        "file_dep": [
+            *code_deps("gsci_roll"),
+            PANEL_FILE,
+            RETURNS_FILE,
+            SERIES_FILE,
+            MANIFEST_FILE,
+            *[
+                RAW_DIR / f"{sid}.parquet"
+                for sid in required_series()["series_id"]
+            ],
+        ],
+        "targets": [GSCI_RETURNS_FILE],
+        "clean": True,
+    }
+
+
+def task_gsci_comparison():
+    """Compare basis-momentum performance under both roll rules."""
+    from data_config import PANEL_FILE
+    from gsci_roll import GSCI_RETURNS_FILE
+    from run_gsci_comparison import (
+        COMPARISON_FILE,
+        MONTHLY_FILE,
+        TABLE_FILE,
+    )
+
+    return {
+        "actions": ["python ./src/run_gsci_comparison.py"],
+        "task_dep": ["gsci_roll"],
+        "file_dep": [
+            *code_deps("run_gsci_comparison"),
+            PANEL_FILE,
+            GSCI_RETURNS_FILE,
+        ],
+        "targets": [
+            COMPARISON_FILE,
+            MONTHLY_FILE,
+            TABLE_FILE,
+        ],
+        "clean": True,
+    }
 
 def task_basis_diagnostic():
     """Diagnostic: which commodities drive basis's power for spreading returns."""
@@ -558,6 +635,7 @@ def task_compile_latex_docs():
         OUTPUT_DIR / "update" / "update_cumulative.png",
         OUTPUT_DIR / "replication" / "tolerance_table.tex",
         OUTPUT_DIR / "replication" / "basis_spreading_diagnostic.tex",
+        OUTPUT_DIR / "gsci" / "roll_comparison.tex",
         *[OUTPUT_DIR / "table2" / f"{name}.tex" for name in ["table2_macros", "table2",
                                                                "table2_panel_c"]],
         *[OUTPUT_DIR / "table9" / f"{name}.tex" for name in ["table9_macros", "table9",
@@ -579,7 +657,7 @@ def task_compile_latex_docs():
             f"latexmk -xelatex -halt-on-error -interaction=nonstopmode -cd {report}",
             f"latexmk -xelatex -c -cd {report}",  # remove auxiliary files
         ],
-        "task_dep": ["report_tables", "update", "figure1", "table2", "table4", "table5", "table9"],
+        "task_dep": ["report_tables", "update", "figure1", "table2", "table4", "table5", "table9", "gsci_comparison",],
         "file_dep": [
             report,
             "./reports/table2_table9_section.tex",

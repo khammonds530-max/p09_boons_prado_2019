@@ -40,8 +40,9 @@ settlements), and replicate Tables 1, 2, 4, 5 and 9 on the paper's post-1986
 sample. Basis-momentum replicates closely: the High4-minus-Low4 portfolio earns
 \RptTOneBMNearby\% a year in nearby returns ($t=\RptTOneBMNearbyT$), and
 \RptTolPostPass{} of \RptTolPostN{} post-1986 estimates lie within two of the
-paper's standard errors with the paper's statistical significance. The one
-substantive difference is that basis still predicts spreading returns in our data.
+paper's standard errors with the paper's statistical significance. The one substantive difference is that basis still predicts spreading returns in our data.
+A matched-sample GSCI-style roll comparison shows that both nearby and spreading
+basis-momentum premiums weaken under an alternative rolling convention.
 Updated through \RptEndMonth, the effect weakened after publication. Our extension,
 the Basis-Momentum Monitor, tracks the signal's positions, costs and robustness:
 the spreading premium does not survive realistic trading costs.
@@ -240,9 +241,10 @@ is \RptTOneBasisSpread\% ($t=\RptTOneBasisSpreadT$) and the model~(7) coefficien
 is significant ($t=\TabTwoBasisSpreadT$). Basis-momentum's own coefficient barely
 changes when basis is added, so the two carry largely separate information.
 
-The difference is not our code (it reproduces the basis nearby sort and every
-basis-momentum spreading number), the sample period (we compare with the paper's
-own post-1986 column), the roll rule, or data errors (Section~\ref{sec:validation}).
+The difference persists when using the paper's contract-selection and rolling
+conventions and comparing against its post-1986 results. Our independent data
+validation (Section~\ref{sec:validation}) supports the accuracy of the underlying
+settlements, although differences between data sources cannot be ruled out.
 Table~\ref{tab:basisdiag} reruns the sorts without selected commodities: no single
 market explains the gap, but together five markets with seasonal curves (lean
 hogs, lumber, oats, rough rice, wheat) do. Without them the basis spreading return
@@ -269,6 +271,92 @@ moves away from the paper. The reported results use all commodities.}
 \small
 \begin{adjustbox}{max width=\textwidth}\input{\PathToOutput/replication/basis_spreading_diagnostic.tex}\end{adjustbox}
 \end{table}
+
+\FloatBarrier
+\subsection{Sensitivity to the rolling convention}
+\label{sec:gsci}
+
+The paper's month-end rolling convention is a modeling choice that affects
+both realized futures returns and the historical returns used to construct
+basis-momentum. To evaluate sensitivity to this choice, we implement a
+GSCI-style rolling schedule using daily WRDS Datastream settlements.
+
+\paragraph{Rolling methodology.}
+We retain the paper's original contract-selection rule but replace the
+immediate month-end transition with a gradual roll from the fifth through
+the ninth observed settlement day of the following month. The incoming
+contract's weight increases by 20\% at each day's close, and daily returns
+are calculated using the previous day's closing weights. Daily returns
+are compounded into monthly returns, from which momentum and basis-momentum
+are recalculated. This isolates the effect of roll timing rather than
+replicating the full GSCI index methodology.
+
+\paragraph{Data cleaning and validation.}
+Daily settlements are retrieved from December 2008 through February 2014,
+providing the historical observations needed to construct the twelve-month
+signals. We apply the existing Datastream scale-error and off-curve price
+cleaning rules to daily settlements while preserving the original contract
+selections and observation dates. Nonpositive and invalid prices are treated
+as missing.
+
+Observed settlement dates are checked against product-specific exchange
+calendars. Missing federal holidays are permitted as potential settlement
+calendar exceptions, while unexplained missing dates invalidate the affected
+holding month's returns rather than silently shifting the rolling schedule.
+Unexpected observed dates are retained and reported. Missing settlements
+for contracts held by the strategy invalidate the corresponding monthly
+return rather than being imputed.
+
+The pipeline also validates cleaned daily settlements against the canonical
+monthly panel and verifies that returns agree to numerical precision
+whenever the selected contract is unchanged.
+
+\paragraph{Matched-sample comparison.}
+Both rolling conventions use the same eligible commodity universe in each
+formation month, determined using observable signals rather than future
+returns. We independently construct the High4-minus-Low4 basis-momentum
+portfolios under each convention and retain only holding months for which
+both nearby and spreading portfolio returns are available under both rules.
+
+\begin{table}[!htbp]
+\centering
+\caption{Basis-momentum sensitivity to the rolling convention.
+The comparison uses identical available holding months within March 2010
+through February 2014. The paper-roll column reports our replication under
+the original rolling convention, not the authors' published estimates.
+The GSCI-style column reports returns under the gradual five-day roll.
+Differences are calculated as GSCI-style minus paper-roll statistics;
+annualized return differences are in percentage points. Both premiums
+weaken under the alternative rolling convention, with a particularly
+pronounced decline in spreading performance.}
+\label{tab:gsci}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\input{\PathToOutput/gsci/roll_comparison.tex}
+\end{adjustbox}
+\end{table}
+
+\paragraph{Results.}
+Table~\ref{tab:gsci} shows that annualized returns, Sharpe ratios, and
+$t$ statistics decline for both nearby and spreading portfolios under
+the GSCI-style convention. Both strategies remain positive before
+trading costs. The nearby premium retains statistical significance at
+the conventional 5\% level, while the spreading premium does not.
+These findings indicate that basis-momentum performance, particularly
+its spreading component, is sensitive to the timing of contract rolls.
+
+\paragraph{Limitations.}
+Observed commodity settlement dates serve as a proxy for the official
+GSCI business-day calendar. Historical exchange calendars do not always
+correspond to published settlement schedules, and the permitted holiday
+exceptions and unexpected observed dates are not independently verified
+against official historical settlement calendars. The daily cleaning
+reference levels use a centered 13-month rolling median estimated from
+a shorter history than that used in the monthly replication. This is
+retrospective data cleaning rather than a strictly real-time procedure. Furthermore, the comparison covers only a
+subset of the paper's historical sample. Differences in statistical
+significance between the two rolling conventions do not establish that
+the return differences themselves are statistically significant.
 
 \FloatBarrier
 \section{Update: after the paper's sample and after publication}
@@ -395,13 +483,18 @@ mostly from the short leg, led by lumber during the 2020 boom.}
 Rebuilt from licensed data the course provides and validated against the exchange's
 own settlements, the paper's main result holds: basis-momentum predicts commodity
 spot and term premiums, subsumes momentum, and is not spanned by benchmark factor
-models. Two qualifications emerge. In our data basis keeps independent power for
-spreading returns, as in \citet{szymanowska2014anatomy}, driven by seasonal markets.
-And after publication the premium weakened and its spreading component does not
-survive trading costs. Natural next steps are a daily, Databento-based version of
-the monitor for all commodities, the GSCI-style roll comparison the course suggests,
-and a test of the seasonality explanation with commodity-by-calendar-month fixed
-effects.
+models. Three qualifications emerge. First, in our data basis keeps independent
+power for spreading returns, as in \citet{szymanowska2014anatomy}, with evidence
+suggesting a role for seasonal markets. Second, the matched-sample GSCI-style
+roll comparison shows that both nearby and spreading basis-momentum premiums
+weaken under an alternative rolling convention, with the spreading premium
+losing statistical significance. Third, after publication the premium weakened
+and its spreading component does not survive the modeled trading costs.
+
+Natural next steps are a daily, Databento-based version of the monitor for all
+commodities, an extension of the roll sensitivity comparison to a longer
+historical sample, and a test of the seasonality explanation with
+commodity-by-calendar-month fixed effects.
 
 \bibliographystyle{jpe}
 \bibliography{bibliography}
