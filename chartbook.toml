@@ -98,3 +98,178 @@ docs_path = "docs_src/site/extension_methodology.md"
 
 [charts]
 
+[charts.update_interactive]
+name = "Basis-Momentum: Interactive Strategy Performance"
+description = "Cumulative nearby and spreading returns from 1986 through the latest available data."
+dataframe = "table1_monthly_returns"
+path = "_output/update/update_interactive.html"
+frequency = "Monthly"
+units = "Cumulative log returns"
+docs = """
+Compare basis-momentum, momentum, and reversed basis
+strategies using interactive charts.
+
+Use the date slider to explore different historical
+periods, hover over the lines to inspect returns,
+and click the legend to toggle individual strategies.
+
+The dashed lines mark the end of the paper's original
+sample and its publication date.
+"""
+
+[dataframes.table1_monthly_returns]
+name = "Monthly Commodity Portfolio Returns"
+description = "Monthly returns for portfolios sorted on basis-momentum, basis, and momentum."
+sources = ["WRDS Datastream tr_ds_fut", "Databento GLBX.MDP3"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/table1/monthly_portfolio_returns.csv"
+date_col = "holding_month"
+docs_path = "docs_src/site/table1_figure1_methodology.md"
+
+[dataframes.commodity_overview]
+name = "Commodity data coverage summary"
+description = "Commodity-level coverage and availability diagnostics."
+sources = ["Shared futures dataset; WRDS Datastream and Databento"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/commodity_overview.csv"
+docs_path = "docs_src/site/data_pull_methodology.md"
+
+[dataframes.databento_validation]
+name = "Datastream–Databento reconciliation"
+description = "Commodity-level matched-contract return validation statistics."
+sources = ["WRDS Datastream and Databento overlapping futures data"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/validation/databento_validation.csv"
+docs_path = "docs_src/site/data_pull_methodology.md"
+
+[dataframes.table1_statistics]
+name = "Table 1 portfolio statistics"
+description = "Annualized returns, t statistics and Sharpe ratios for the Table 1 portfolios."
+sources = ["Shared Table 1 portfolio construction; WRDS Datastream and Databento"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/table1/table1_statistics.csv"
+docs_path = "docs_src/site/table1_figure1_methodology.md"
+
+[dataframes.update_statistics]
+name = "Extended sample portfolio statistics"
+description = "Strategy statistics for the historical, out-of-sample, pre-publication and post-publication windows."
+sources = ["Shared Table 1 portfolio returns; WRDS Datastream and Databento"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/update/update_table.csv"
+docs_path = "docs_src/site/table1_figure1_methodology.md"
+
+[dataframes.extension_monitor_long_short]
+name = "Monthly basis-momentum monitor returns"
+description = "High4-minus-Low4 nearby and spreading monthly returns."
+sources = ["Extension portfolio construction; WRDS Datastream and Databento"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/extension/monitor_long_short.csv"
+docs_path = "docs_src/site/extension_methodology.md"
+
+[dataframes.extension_monitor_rolling]
+name = "Rolling monitor statistics"
+description = "Rolling annualized return, t statistic and observation count."
+sources = ["Extension monitor monthly long-short returns"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/extension/monitor_rolling.csv"
+docs_path = "docs_src/site/extension_methodology.md"
+
+[charts.historical_figure1]
+name = "Original Figure 1 replication"
+description = "Historical cumulative returns for nearby and spreading strategies."
+dataframe = "table1_monthly_returns"
+path = "_output/chartbook/historical_figure1.html"
+frequency = "Monthly"
+units = "Cumulative log returns"
+docs = "The original report figure, using its historical sample and reversed-basis convention."
+
+[charts.data_coverage]
+name = "Historical commodity signal coverage"
+description = "Availability of the required portfolio formation signals across commodities and months."
+dataframe = "futures_coverage_data"
+path = "_output/chartbook/data_coverage.html"
+frequency = "Monthly"
+units = "Signal availability"
+docs = """
+The linked dataframe contains the commodity-month observations
+underlying the coverage figure. Gray squares indicate available
+futures data and blue squares indicate that all three formation
+signals are available.
+
+The observations are derived from the shared signals dataset
+using the same availability rule as plot_futures_coverage.py.
+Aggregate coverage statistics are registered separately in
+commodity_overview.
+"""
+
+[charts.data_validation]
+name = "Datastream and Databento return reconciliation"
+description = "Matched first-nearby contract returns from the two data providers."
+dataframe = "databento_matched_returns"
+path = "_output/chartbook/data_validation.html"
+frequency = "Monthly"
+units = "Monthly returns (%)"
+docs = """
+The linked dataframe contains the matched commodity-month
+return pairs underlying the validation scatterplot.
+
+The observations are reconstructed using the functions in
+validate_databento.py, restricted to matching contracts and
+nonmissing return differences.
+
+Returns are stored as decimals and displayed as percentages
+in the figure. Commodity-level summary statistics remain
+available separately in databento_validation.
+"""
+
+[charts.monitor_performance]
+name = "Basis-Momentum Monitor: performance and significance"
+description = "Cumulative returns and rolling t statistics for nearby and spreading basis-momentum portfolios."
+dataframe = "extension_monitor_long_short"
+path = "_output/chartbook/monitor_performance.html"
+frequency = "Monthly"
+units = "Cumulative log return; t statistic"
+docs = "Toggle nearby and spreading with the legend and explore dates using the slider. Rolling statistics come from the separately registered extension_monitor_rolling dataframe. Vertical dashed lines indicate the original sample end and publication."
+
+[charts.trading_costs]
+name = "Trading cost sensitivity"
+description = "Annualized net returns at different one-way trading costs, including contract roll turnover."
+dataframe = "extension_costs_net_returns"
+path = "_output/chartbook/trading_costs.html"
+units = "Annualized return (%); cost (bps)"
+docs = "Select the sample period. Hover for Sharpe ratios, t statistics and break-even cost estimates. Costs are per unit of notional traded, not per month."
+
+[charts.robustness]
+name = "Robustness to commodity and sector exclusions"
+description = "Change in annualized basis-momentum return relative to the matching all-commodity baseline."
+dataframe = "extension_robustness_exclusions"
+path = "_output/chartbook/robustness.html"
+units = "Annualized return difference (percentage points)"
+docs = "Choose the sample period and return type. Positive differences mean the excluded portfolio earned a higher annualized mean than its baseline; hover for absolute returns and inference statistics."
+
+[charts.drawdown_attribution]
+name = "Worst drawdown: commodity-level contributions"
+description = "Signed additive contributions from commodities held long or short during the worst nearby drawdown since the original sample."
+dataframe = "extension_case_study_contributions"
+path = "_output/chartbook/drawdown_attribution.html"
+units = "Summed return contributions (percentage points)"
+docs = "Contributions are summed monthly return contributions, not compounded wealth attribution. Hover to see months held."
+
+
+[dataframes.futures_coverage_data]
+name = "Monthly commodity signal coverage"
+description = "Commodity-month observations underlying the historical coverage figure, including whether all three portfolio formation signals are available."
+sources = ["Shared futures signals dataset; WRDS Datastream and Databento"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/chartbook/futures_coverage_data.csv"
+date_col = "month"
+docs_path = "docs_src/site/data_pull_methodology.md"
+
+[dataframes.databento_matched_returns]
+name = "Matched first-nearby returns by data provider"
+description = "Matched commodity-month return pairs underlying the validation scatterplot."
+sources = ["WRDS Datastream tr_ds_fut; Databento GLBX.MDP3; shared return construction"]
+providers = ["WRDS / LSEG Datastream", "Databento"]
+path = "_output/chartbook/databento_matched_returns.csv"
+date_col = "month"
+docs_path = "docs_src/site/data_pull_methodology.md"

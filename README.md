@@ -221,6 +221,31 @@ over 93 months, against about 18% and 5% (t above 4) in the paper's sample. Over
 full 1986–2026 sample both remain strongly significant. The exact numbers are
 regenerated with each refresh.
 
+## ChartBook Website
+
+The ChartBook website provides interactive visualizations,
+replication results, extension exhibits, dataframe documentation,
+and a brief tour of the data and analysis.
+
+To generate the website:
+
+```bash
+doit build_chartbook_site
+```
+
+To preview the website locally:
+
+```bash
+python -m http.server 8003 --bind 127.0.0.1 --directory docs
+```
+
+Open http://localhost:8003 in your browser.
+
+The chart gallery includes historical and extended strategy
+performance, commodity coverage, data validation, rolling
+basis-momentum statistics, trading cost sensitivity,
+robustness to commodity exclusions, and drawdown attribution.
+
 ## Extension: Basis-Momentum Monitor
 
 The **Basis-Momentum Monitor** turns the replication into an interactive tool
