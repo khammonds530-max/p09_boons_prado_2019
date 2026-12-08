@@ -168,6 +168,16 @@ def macros(table, text):
         key = f"Update{names[row.window]}{row.metric.capitalize()}"
         out.append(rf"\newcommand{{\{key}Ret}}{{{row.avg_ret:.2f}}}")
         out.append(rf"\newcommand{{\{key}T}}{{{row.t_stat:.2f}}}")
+        
+    momentum_since = table.loc[
+        table.window.eq("Since publication")
+        & table.signal.eq("momentum")
+        & table.metric.eq("nearby")
+    ].iloc[0]
+
+    out.append(
+        rf"\newcommand{{\UpdateSinceMomentumNearbyRet}}{{{momentum_since.avg_ret:.2f}}}"
+    )
     out.append(rf"\newcommand{{\UpdateEndMonth}}{{{END_MONTH.strftime('%B %Y')}}}")
     out.append(rf"\newcommand{{\UpdateConclusion}}{{{text.replace('%', chr(92) + '%')}}}")
     return "\n".join(out) + "\n"
