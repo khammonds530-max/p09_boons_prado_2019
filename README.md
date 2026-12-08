@@ -246,6 +246,17 @@ performance, commodity coverage, data validation, rolling
 basis-momentum statistics, trading cost sensitivity,
 robustness to commodity exclusions, and drawdown attribution.
 
+### Published ChartBook
+
+The published ChartBook website is available [here](https://akrishnaswamy04.github.io/p09_boons_prado_2019_chartbook/).
+
+The website includes interactive charts, documented dataframes,
+replication and extension results, data validation, methodology
+documentation, and an executed notebook tour.
+
+The separate repository hosting the website is available
+[here](https://github.com/akrishnaswamy04/p09_boons_prado_2019_chartbook).
+
 ## Extension: Basis-Momentum Monitor
 
 The **Basis-Momentum Monitor** turns the replication into an interactive tool
