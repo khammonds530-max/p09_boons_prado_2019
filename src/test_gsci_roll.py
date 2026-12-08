@@ -5,7 +5,13 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from gsci_roll import roll_weights, rolled_month_return
+from gsci_roll import (
+    roll_weights,
+    rolled_month_return,
+    validate_trading_dates,
+    clean_daily_settlements,
+    build_commodity_returns,
+)
 from run_gsci_comparison import (
     common_universe,
     compare_portfolios,
@@ -160,3 +166,198 @@ def test_matched_holding_months():
 
     assert counts["Paper roll"].eq(2).all()
     assert counts["GSCI-style roll"].eq(2).all()
+
+def test_calendar_missing_trading_day():
+    """An unexplained missing trading date must be detected."""
+    observed = pd.to_datetime([
+        "2010-03-01",
+        "2010-03-02",
+        "2010-03-04",
+        "2010-03-05",
+    ])
+
+    missing = validate_trading_dates(
+        observed,
+        ticker="C",
+        start="2010-03-01",
+        end="2010-03-05",
+    )
+
+    assert missing.tolist() == [
+        pd.Timestamp("2010-03-03")
+    ]
+
+
+def test_calendar_holiday_exception():
+    """A missing federal holiday is an allowed exception."""
+    observed = pd.to_datetime([
+        "2010-01-19",
+        "2010-01-20",
+        "2010-01-21",
+        "2010-01-22",
+    ])
+
+    missing = validate_trading_dates(
+        observed,
+        ticker="CL",
+        start="2010-01-18",
+        end="2010-01-22",
+    )
+
+    assert missing.empty
+
+
+def test_daily_settlement_cleaning():
+    """Clean invalid and anomalous prices without dropping dates."""
+    daily = pd.DataFrame({
+        "date_": pd.date_range(
+            "2010-03-01", periods=10
+        ),
+        "futcode": [1] * 10,
+        "settlement": [
+            100.0, 100.0, 100.0, 100.0,
+            100.0, 100.0,
+            0.0, 1.0, 10000.0, 1000.0,
+        ],
+    })
+
+    cleaned = clean_daily_settlements(daily)
+
+    # Cleaning must preserve every observation date.
+    assert len(cleaned) == len(daily)
+
+    pd.testing.assert_series_equal(
+        cleaned["date_"], daily["date_"]
+    )
+
+    # Zero settlement becomes missing.
+    assert np.isnan(cleaned.loc[6, "settlement"])
+
+    # Factor-of-100 errors are corrected.
+    assert cleaned.loc[7, "settlement"] == pytest.approx(100)
+    assert cleaned.loc[8, "settlement"] == pytest.approx(100)
+
+    # Other off-curve prices become missing.
+    assert np.isnan(cleaned.loc[9, "settlement"])
+
+
+@pytest.fixture
+def synthetic_commodity():
+    """Three month-end selections and one holding month."""
+    dates = pd.DatetimeIndex([
+        pd.Timestamp("2010-01-29"),
+        pd.Timestamp("2010-02-26"),
+        *pd.bdate_range("2010-03-01", "2010-03-31"),
+    ])
+
+    daily = pd.DataFrame([
+        {
+            "date_": date,
+            "futcode": code,
+            "settlement": 100.0,
+            "lasttrddate": pd.Timestamp("2010-12-31"),
+        }
+        for date in dates
+        for code in [1, 2, 3]
+    ])
+
+    # Incoming contract rises 10% on the sixth holding day.
+    daily.loc[
+        daily["futcode"].eq(2)
+        & daily["date_"].ge("2010-03-08"),
+        "settlement",
+    ] = 110.0
+
+    # The next month's selected contract is a distractor.
+    daily.loc[
+        daily["futcode"].eq(3)
+        & daily["date_"].ge("2010-03-08"),
+        "settlement",
+    ] = 150.0
+
+    panel = pd.DataFrame({
+        "month": pd.PeriodIndex(
+            ["2010-01", "2010-02", "2010-03"],
+            freq="M",
+        ),
+        "nearby_rank": [1, 1, 1],
+        "futcode": [1, 2, 3],
+        "date_": pd.to_datetime([
+            "2010-01-29",
+            "2010-02-26",
+            "2010-03-31",
+        ]),
+        "settlement": [100.0, 100.0, 150.0],
+    })
+
+    baseline = pd.DataFrame({
+        "month": [pd.Period("2010-02", freq="M")],
+        "nearby_rank": [1],
+        "monthly_return": [0.10],
+    })
+
+    return daily, panel, baseline
+
+
+def test_build_commodity_returns(synthetic_commodity):
+    """Verify contract selection and holding-month alignment."""
+    daily, panel, baseline = synthetic_commodity
+
+    result = build_commodity_returns(
+        daily,
+        panel,
+        baseline,
+        missing_dates=pd.DatetimeIndex([]),
+    )
+
+    assert len(result) == 1
+    assert result.iloc[0]["month"] == pd.Period("2010-02")
+    assert bool(result.iloc[0]["contract_changed"])
+
+    # Original return is preserved.
+    assert result.iloc[0]["paper_return"] == pytest.approx(
+        0.10
+    )
+
+    # Day six uses 20% incoming exposure:
+    # 0.20 * 10% = 2%.
+    assert result.iloc[0]["monthly_return"] == pytest.approx(
+        0.02
+    )
+
+
+def test_missing_date_invalidates_month(synthetic_commodity):
+    """A missing trading day must not shift the roll schedule."""
+    daily, panel, baseline = synthetic_commodity
+
+    missing_date = pd.Timestamp("2010-03-03")
+
+    # Remove the entire trading day from the daily data.
+    daily = daily.loc[
+        daily["date_"].ne(missing_date)
+    ].copy()
+
+    missing = validate_trading_dates(
+        daily.loc[
+            daily["date_"].dt.month.eq(3), "date_"
+        ],
+        ticker="C",
+        start="2010-03-01",
+        end="2010-03-31",
+    )
+
+    assert missing_date in missing
+
+    result = build_commodity_returns(
+        daily,
+        panel,
+        baseline,
+        missing_dates=missing,
+    )
+
+    assert np.isnan(result.iloc[0]["monthly_return"])
+
+    # The original paper-rule return remains unchanged.
+    assert result.iloc[0]["paper_return"] == pytest.approx(
+        0.10
+    )

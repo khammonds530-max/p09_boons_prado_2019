@@ -3,8 +3,12 @@
 
 import numpy as np
 import pandas as pd
+import pandas_market_calendars as mcal
+
+from pandas.tseries.holiday import USFederalHolidayCalendar
 
 from build_futures_dataset import load, to_parquet
+from clean_datastream_futures import fix_scale_errors
 from data_config import PANEL_FILE, RETURNS_FILE
 from pull_gsci_daily import GSCI_DIR, RAW_DIR, required_series
 
@@ -16,6 +20,86 @@ LAST_MONTH = pd.Period("2014-02", freq="M")
 
 ROLL_START = 5
 ROLL_END = 9
+
+# Product-specific exchange calendars for historical coverage checks.
+CALENDARS = {
+    "C": "CMEGlobex_Grains",
+    "W": "CMEGlobex_Grains",
+    "O": "CMEGlobex_Grains",
+    "RR": "CMEGlobex_Grains",
+    "S": "CMEGlobex_Oilseeds",
+    "SM": "CMEGlobex_Oilseeds",
+    "BO": "CMEGlobex_Oilseeds",
+    "CL": "CMEGlobex_CL",
+    "HU": "CMEGlobex_RB",
+    "HO": "CMEGlobex_HO",
+    "FC": "CMEGlobex_Feeder_Cattle",
+    "LC": "CMEGlobex_Live_Cattle",
+    "LH": "CMEGlobex_Lean_Hog",
+    "CT": "ICEUS",
+    "LBS": "CME_Agriculture",
+    "GC": "CMEGlobex_GC",
+    "SI": "CMEGlobex_SI",
+    "HG": "CMEGlobex_HG",
+    "KC": "ICEUS",
+    "CC": "ICEUS",
+    "OJ": "ICEUS",
+}
+
+def validate_trading_dates(observed, ticker, start, end):
+    """Identify unexplained gaps in observed settlement dates.
+
+    Exchange sessions do not always have published settlements.
+    Missing federal holidays are treated as possible settlement
+    calendar exceptions. Other missing dates invalidate affected
+    holding months rather than silently shifting roll weights.
+
+    Observed dates outside the exchange calendar are retained
+    and reported because historical calendar differences may exist.
+    """
+    observed = pd.DatetimeIndex(
+        observed
+    ).normalize().unique().sort_values()
+
+    calendar = mcal.get_calendar(CALENDARS[ticker])
+
+    expected = calendar.schedule(
+        start_date=start,
+        end_date=end,
+    ).index.normalize()
+
+    holidays = USFederalHolidayCalendar().holidays(
+        start=start,
+        end=end,
+    )
+
+    missing = expected.difference(observed)
+    holiday_missing = missing.intersection(holidays)
+    unexplained = missing.difference(holidays)
+    unexpected = observed.difference(expected)
+
+    print(
+        f"{ticker} calendar validation: "
+        f"{len(expected)} expected dates, "
+        f"{len(observed)} observed dates, "
+        f"{len(holiday_missing)} holiday exceptions, "
+        f"{len(unexplained)} unexplained missing dates, "
+        f"{len(unexpected)} unexpected dates"
+    )
+
+    if len(unexplained):
+        print(
+            "Unexplained missing dates:",
+            unexplained.strftime("%Y-%m-%d").tolist(),
+        )
+
+    if len(unexpected):
+        print(
+            "Unexpected observed dates:",
+            unexpected.strftime("%Y-%m-%d").tolist(),
+        )
+
+    return unexplained
 
 
 def roll_weights(n_days):
@@ -29,6 +113,36 @@ def roll_weights(n_days):
         1.0,
     )
 
+def clean_daily_settlements(daily):
+    """Apply existing Datastream price-cleaning rules to daily data.
+
+    Preserve the original contract-date observations so that
+    invalid prices cannot silently shift the rolling schedule.
+    """
+    daily = daily.copy()
+
+    daily["settlement"] = daily["settlement"].where(
+        np.isfinite(daily["settlement"])
+        & daily["settlement"].gt(0)
+    )
+
+    invalid = daily["settlement"].isna().sum()
+
+    cleaned, rescaled, off_curve = fix_scale_errors(daily)
+
+    # Restore removed observations as missing settlements.
+    daily["settlement"] = cleaned["settlement"].reindex(
+        daily.index
+    )
+
+    print(
+        f"Daily settlement cleaning: "
+        f"{invalid} invalid prices, "
+        f"{rescaled} rescaled prices, "
+        f"{off_curve} off-curve prices removed"
+    )
+
+    return daily
 
 def contract_returns(prices):
     """Same-contract daily returns, without filling missing prices."""
@@ -97,16 +211,23 @@ def rolled_month_return(prices, outgoing, incoming):
     return float(np.prod(1 + returns) - 1)
 
 
-def build_commodity_returns(daily, panel, baseline):
+def build_commodity_returns(daily, panel, baseline, missing_dates):
     """Build alternative monthly returns for one commodity."""
     daily = daily.copy()
     daily["date_"] = pd.to_datetime(daily["date_"])
+    daily["lasttrddate"] = pd.to_datetime(
+        daily["lasttrddate"]
+    )
 
     # Exclude observations recorded after contract expiration.
     daily = daily.loc[
         daily["lasttrddate"].isna()
         | daily["date_"].le(daily["lasttrddate"])
     ]
+
+    daily = clean_daily_settlements(
+        daily.reset_index(drop=True)
+    )
 
     prices = daily.pivot(
         index="date_",
@@ -185,6 +306,13 @@ def build_commodity_returns(daily, panel, baseline):
 
         end = pd.Timestamp(end_rows.max())
 
+        # Reject holding months with unexplained missing
+        # settlement dates instead of shifting the roll schedule.
+        missing_in_month = missing_dates.to_period("M") == holding
+
+        if missing_in_month.any():
+            continue
+
         window = prices.loc[start:end]
 
         if window.empty:
@@ -228,6 +356,23 @@ def main():
             RAW_DIR / f"{row.series_id}.parquet"
         )
 
+        daily["date_"] = pd.to_datetime(daily["date_"])
+        daily["lasttrddate"] = pd.to_datetime(
+            daily["lasttrddate"]
+        )
+
+        active = daily.loc[
+            daily["lasttrddate"].isna()
+            | daily["date_"].le(daily["lasttrddate"])
+        ]
+
+        missing_dates = validate_trading_dates(
+            observed=active["date_"],
+            ticker=row.ticker,
+            start=FIRST_MONTH.start_time,
+            end=LAST_MONTH.end_time.normalize(),
+        )
+
         commodity_panel = panel.loc[
             panel["ticker"].eq(row.ticker)
         ].copy()
@@ -240,6 +385,7 @@ def main():
             daily,
             commodity_panel,
             commodity_baseline,
+            missing_dates,
         )
 
         frames.append(result)
